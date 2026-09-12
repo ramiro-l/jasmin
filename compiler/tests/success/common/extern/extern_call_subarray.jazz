@@ -1,5 +1,3 @@
-/* extern_call_subarray.jazz: passing subarray views to an external function
- * EXPECTED: success                                                          */
 param int N = 7;
 extern fn isZero(u64[N] arr) -> u64;
 

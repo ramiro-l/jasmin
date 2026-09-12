@@ -1,6 +1,3 @@
-/* extern_decl_namespace.jazz: the same external name in different namespaces
- * EXPECTED: success                                                       */
-
 namespace A {
   extern fn foo(u64 x) -> u64;
 }

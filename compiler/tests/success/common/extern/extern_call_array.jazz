@@ -1,5 +1,3 @@
-/* extern_call_array.jazz: passing a whole stack array to an external function
- * EXPECTED: success                                                          */
 param int N = 13;
 extern fn isZero(u64[N] arr) -> u64;
 

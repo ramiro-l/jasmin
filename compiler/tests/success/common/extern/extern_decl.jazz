@@ -1,5 +1,3 @@
-/* extern_decl.jazz: declaration of external functions with different parameter forms
- * EXPECTED: success                                                          */
 extern fn foo() -> u64;
 extern fn add2(u64 x, u64 y) -> u64;
 extern fn add3(u64 x y z) -> u64;

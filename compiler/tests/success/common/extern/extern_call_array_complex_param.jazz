@@ -1,6 +1,3 @@
-/* extern_call_array_complex_param.jazz: passing a whole stack array to an
- * external function with a complex parameter expression
- * EXPECTED: success                                                          */
 param int M = 7;
 param int N = 3 + M;
 extern fn foo(u64[N + 11] arr) -> u64;

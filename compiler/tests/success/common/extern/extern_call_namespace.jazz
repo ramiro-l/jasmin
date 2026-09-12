@@ -1,6 +1,3 @@
-/* extern_call_namespace.jazz: external function declarations and calls in/across namespaces
- * EXPECTED: success                                                          */
-
 extern fn global_id(u32 x) -> u32;
 
 namespace A {
