@@ -1,0 +1,5 @@
+USED IN JASMIN: add(5, 3)
+RESULT        : run_add(5, 3) = 8 
+
+USED IN JASMIN: add(100, 200)
+RESULT        : run_add(100,200) = 300 

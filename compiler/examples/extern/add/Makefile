@@ -1,10 +1,12 @@
-JASMINC=../../../../../jasminc
+JASMINC=../../../jasminc
 
 JAZZ=main.jazz
 C_SRC=main.c
 
 ASM_DIR=build/asm
 OBJ_DIR=build/obj
+OUT_TMP=build/out.txt
+EXPECTED=expected.txt
 
 BIN=main
 
@@ -17,6 +19,10 @@ all:
 
 run: all
 	./$(BIN)
+
+check: all
+	./$(BIN) > $(OUT_TMP)
+	diff -u $(EXPECTED) $(OUT_TMP)
 
 clean:
 	rm -rf build $(BIN)
