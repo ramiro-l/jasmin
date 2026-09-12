@@ -1,0 +1,12 @@
+/* extern_call_array_vs_word.jazz: external function expects an array, a word is given
+ * EXPECTED: failure                                                               */
+
+param int N = 4;
+
+extern fn sum(u64[N] arr) -> u64;
+
+export fn main(reg u64 x) -> reg u64 {
+  reg u64 r;
+  r = @sum(x);
+  return r;
+}

@@ -1,0 +1,14 @@
+/* extern_call_array_length.jazz: array of the wrong length passed to an external function
+ * EXPECTED: failure                                                                       */
+
+param int N = 4;
+param int M = 8;
+
+extern fn sum(u64[N] arr) -> u64;
+
+export fn main() -> reg u64 {
+  stack u64[M] a;
+  reg u64 r;
+  r = @sum(a);
+  return r;
+}

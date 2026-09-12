@@ -1,0 +1,12 @@
+/* extern_call_array_return.jazz: array result assigned to a word register
+ * EXPECTED: failure                                                     */
+
+param int N = 4;
+
+extern fn make() -> u64[N];
+
+export fn main() -> reg u64 {
+  reg u64 r;
+  r = @make();
+  return r;
+}

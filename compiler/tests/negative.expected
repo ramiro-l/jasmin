@@ -580,6 +580,42 @@ fail/common/bug_1214.jazz:
 compilation error in function main:
 stack allocation: the region associated to variable x is partial
 
+fail/common/extern/extern_call_array_length.jazz:
+
+"fail/common/extern/extern_call_array_length.jazz", line 12 (2-14): the expression a has type u64[8] while u64[4] is expected
+
+fail/common/extern/extern_call_array_length.jazz:
+
+"fail/common/extern/extern_call_array_length.jazz", line 12 (2-14): the expression a has type u64[8] while u64[4] is expected
+
+fail/common/extern/extern_call_array_length.jazz:
+
+"fail/common/extern/extern_call_array_length.jazz", line 12 (2-14): the expression a has type u64[8] while u64[4] is expected
+
+fail/common/extern/extern_call_array_return.jazz:
+
+"fail/common/extern/extern_call_array_return.jazz", line 10 (2-14): the left value r has type u64 while u64[4] is expected
+
+fail/common/extern/extern_call_array_return.jazz:
+
+"fail/common/extern/extern_call_array_return.jazz", line 10 (2-14): the left value r has type u64 while u64[4] is expected
+
+fail/common/extern/extern_call_array_return.jazz:
+
+"fail/common/extern/extern_call_array_return.jazz", line 10 (2-14): the left value r has type u64 while u64[4] is expected
+
+fail/common/extern/extern_call_array_vs_word.jazz:
+
+"fail/common/extern/extern_call_array_vs_word.jazz", line 10 (11-12): can not implicitly cast u64 into u64[N]
+
+fail/common/extern/extern_call_array_vs_word.jazz:
+
+"fail/common/extern/extern_call_array_vs_word.jazz", line 10 (11-12): can not implicitly cast u64 into u64[N]
+
+fail/common/extern/extern_call_array_vs_word.jazz:
+
+"fail/common/extern/extern_call_array_vs_word.jazz", line 10 (11-12): can not implicitly cast u64 into u64[N]
+
 fail/common/extern/extern_call_eqop.jazz:
 
 "fail/common/extern/extern_call_eqop.jazz", line 6 (7-17): external function calls not allowed at that point
@@ -687,6 +723,18 @@ fail/common/extern/extern_call_without_marker.jazz:
 fail/common/extern/extern_call_without_marker.jazz:
 
 "fail/common/extern/extern_call_without_marker.jazz", line 5 (6-9): unknown function: `add'
+
+fail/common/extern/extern_call_word_vs_array.jazz:
+
+"fail/common/extern/extern_call_word_vs_array.jazz", line 11 (11-12): can not implicitly cast u64[N] into u64
+
+fail/common/extern/extern_call_word_vs_array.jazz:
+
+"fail/common/extern/extern_call_word_vs_array.jazz", line 11 (11-12): can not implicitly cast u64[N] into u64
+
+fail/common/extern/extern_call_word_vs_array.jazz:
+
+"fail/common/extern/extern_call_word_vs_array.jazz", line 11 (11-12): can not implicitly cast u64[N] into u64
 
 fail/common/extern/extern_call_wrong_arg_count.jazz:
 
@@ -1918,7 +1966,7 @@ Allowed args are:
 
 Statistics:
 	Annots:      4
-	Pretyping:  91
+	Pretyping:  97
 	Parsing:     4
-	Typing:      5
+	Typing:     11
 	Compile:   218
