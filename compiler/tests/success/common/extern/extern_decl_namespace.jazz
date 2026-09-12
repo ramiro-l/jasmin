@@ -1,0 +1,24 @@
+/* extern_decl_namespace.jazz: the same external name in different namespaces
+ * EXPECTED: success                                                       */
+
+namespace A {
+  extern fn foo(u64 x) -> u64;
+}
+
+namespace B {
+  extern fn foo(u64 x) -> u64;
+}
+
+namespace C {
+  namespace A {
+    extern fn foo(u64 x) -> u64;
+  }
+}
+
+export fn main(reg u64 a) -> reg u64 {
+  reg u64 r;
+  r = @A::foo(a);
+  r = @B::foo(r);
+  r = @C::A::foo(r);
+  return r;
+}

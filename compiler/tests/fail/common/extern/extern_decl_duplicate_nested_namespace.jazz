@@ -1,0 +1,7 @@
+namespace B {
+  extern fn foo(u64 x) -> u64;
+
+  namespace C {
+    extern fn foo(u64 x) -> u64;
+  }
+}

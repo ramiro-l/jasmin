@@ -796,6 +796,18 @@ fail/common/extern/extern_decl_duplicate_namespace.jazz:
 
 "fail/common/extern/extern_decl_duplicate_namespace.jazz", line 3 (2-25): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_namespace.jazz", line 2 (2-25)
 
+fail/common/extern/extern_decl_duplicate_nested_namespace.jazz:
+
+"fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 5 (4-32): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 2 (2-30)
+
+fail/common/extern/extern_decl_duplicate_nested_namespace.jazz:
+
+"fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 5 (4-32): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 2 (2-30)
+
+fail/common/extern/extern_decl_duplicate_nested_namespace.jazz:
+
+"fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 5 (4-32): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 2 (2-30)
+
 fail/common/inline-remains.jazz:
 
 "fail/common/inline-remains.jazz", line 4 (2) to line 8 (3):
@@ -1966,7 +1978,7 @@ Allowed args are:
 
 Statistics:
 	Annots:      4
-	Pretyping:  97
+	Pretyping: 100
 	Parsing:     4
 	Typing:     11
 	Compile:   218
