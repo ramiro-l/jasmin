@@ -13,9 +13,9 @@ namespace C {
 }
 
 export fn main(reg u64 a) -> reg u64 {
-  reg u64 r;
+  reg u64 r s t;
   r = @A::foo(a);
-  r = @B::foo(r);
-  r = @C::A::foo(r);
-  return r;
+  s = @B::foo(r);
+  t = @C::A::foo(s);
+  return t;
 }
