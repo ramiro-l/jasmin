@@ -124,10 +124,18 @@ type 'len ggexpr =
   | GEword of 'len gexpr
   | GEarray of 'len gexprs
 
+type 'len gextern = {
+    e_loc   : L.t;
+    e_name  : funname;
+    e_tyin  : 'len gty list;
+    e_tyout : 'len gty list;
+  }
+
 type ('len, 'info, 'asm) gmod_item =
-  | MIfun   of ('len, 'info, 'asm) gfunc
-  | MIparam of ('len gvar * 'len gexpr)
+  | MIfun    of ('len, 'info, 'asm) gfunc
+  | MIparam  of ('len gvar * 'len gexpr)
   | MIglobal of ('len gvar * 'len ggexpr)
+  | MIextern of 'len gextern
 
 type ('len, 'info, 'asm) gprog = ('len, 'info, 'asm) gmod_item list
    (* first declaration occur at the end (i.e reverse order) *)
@@ -141,6 +149,7 @@ and   plval  = pexpr_ glval
 and   plvals = pexpr_ glvals
 and   pexpr  = pexpr_ gexpr
 and   pexpr_ = PE of pexpr [@@unboxed]
+and   pextern = pexpr_ gextern
 
 type epty   = pexpr_ gety
 

@@ -33,8 +33,8 @@ module Env : sig
   end
 
   module ExternFuns : sig
-    val push : 'asm env -> Prog.funname -> (fun_sig * Location.t) -> 'asm env
-    val find : Annotations.symbol -> 'asm env -> (fun_sig * Location.t) option
+    val push : 'asm env -> Prog.pextern -> fun_sig -> 'asm env
+    val find : Annotations.symbol -> 'asm env -> (Prog.pextern * fun_sig) option
   end
 
   module Exec : sig

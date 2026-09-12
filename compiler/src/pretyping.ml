@@ -300,8 +300,8 @@ module Env : sig
   end
 
   module ExternFuns : sig
-    val push : 'asm env -> P.funname -> (fun_sig * L.t) -> 'asm env
-    val find : A.symbol -> 'asm env -> (fun_sig * L.t) option
+    val push : 'asm env -> P.pextern -> fun_sig -> 'asm env
+    val find : A.symbol -> 'asm env -> (P.pextern * fun_sig) option
   end
 
   module Exec : sig
@@ -322,7 +322,7 @@ end  = struct
       gb_types : (A.symbol, A.annotations * P.epty L.located) Map.t;
       gb_vars : (A.symbol, P.pvar * P.epty * E.v_scope) Map.t;
       gb_funs : (A.symbol, (unit, 'asm) P.pfunc * fun_sig) Map.t;
-      gb_externfuns : (A.symbol, fun_sig * L.t) Map.t;
+      gb_externfuns : (A.symbol, P.pextern * fun_sig) Map.t;
     }
 
   type 'asm env = {
@@ -385,8 +385,8 @@ end  = struct
   let err_duplicate_fun name (v, _) (fd, _) =
     rs_tyerror ~loc:v.P.f_loc (DuplicateFun(name, fd.P.f_loc))
 
-  let err_duplicate_externfun name (_, loc) (_, loc') =
-    rs_tyerror ~loc (DuplicateExternFun(name, loc'))
+  let err_duplicate_externfun name (v, _) (v', _) =
+    rs_tyerror ~loc:v.P.e_loc (DuplicateExternFun(name, v'.P.e_loc))
 
   let err_duplicate_type name (_, t1) (_, t2) =
     rs_tyerror ~loc:(L.loc t2) (DuplicateAlias (name,t1,t2))
@@ -587,22 +587,23 @@ end  = struct
     let find (x : A.symbol) (env : 'asm env) =
       find (fun b -> b.gb_externfuns) x env
 
-    let push env (v : P.funname) (rty : fun_sig * L.t) =
-    let name = v.P.fn_name in
-    match find name env with
-    | None ->
-       let doit m =
-         { m with gb_externfuns = Map.add name rty m.gb_externfuns }
-       in
-       let e_bindings =
-         match env.e_bindings with
-         | [], bot -> [], doit bot
-         | (ns, top) :: stack, bot ->
-            (ns, doit top) :: stack, bot
-       in
-       { env with e_bindings }
-    | Some (_, loc) ->
-       err_duplicate_externfun name ((), snd rty) ((), loc)
+    let push env (v : P.pextern) (rty : fun_sig) =
+      let name = v.P.e_name.P.fn_name in
+      let v = { v with P.e_name = P.F.mk (fully_qualified (fst env.e_bindings) name) } in
+      match find name env with
+      | None ->
+         let doit m =
+           { m with gb_externfuns = Map.add name (v, rty) m.gb_externfuns }
+         in
+         let e_bindings =
+           match env.e_bindings with
+           | [], bot -> [], doit bot
+           | (ns, top) :: stack, bot ->
+              (ns, doit top) :: stack, bot
+         in
+         { env with e_bindings; e_decls = P.MIextern v :: env.e_decls }
+      | Some fd ->
+         err_duplicate_externfun name (v, ()) fd
 
   end
 
@@ -2084,14 +2085,11 @@ let rec tt_instr arch_info (env : 'asm Env.env) ((pannot,pi) : S.pinstr) : 'asm 
       [mk_i ~annot (mk_call (L.loc pi) is_inline lvs f es)]
 
     | ls, `Raw, { L.pl_desc = S.PEExternCall (f, args); pl_loc = _el }, None ->
-      let fname = L.unloc f in
-      let (fsig, _loc_def) = tt_externfun env_rhs f in
+      let fdef, fsig = tt_externfun env_rhs f in
       let lvs, is = tt_lvalues arch_info env_lhs (L.loc pi) ls None fsig.fs_tout in
       assert (is = []); (* function calls return no implicit flag assignments *)
       let es = tt_exprs_cast arch_info.pd env_rhs (L.loc pi) args fsig.fs_tin in
-      let tin = List.map P.gty_of_gety fsig.fs_tin in
-      let tout = List.map P.gty_of_gety fsig.fs_tout in
-      [mk_i (P.Csyscall(lvs, Syscall_t.ExternFun (fname, tin, tout), es))]
+      [mk_i (P.Csyscall(lvs, Syscall_t.ExternFun (fdef.P.e_name.P.fn_name, fdef.P.e_tyin, fdef.P.e_tyout), es))]
       
   | (ls, xs), `Raw, { pl_desc = PEPrim (f, args) }, None
         when L.unloc f = "spill" || L.unloc f = "unspill"  ->
@@ -2619,8 +2617,12 @@ let tt_externfundef (arch_info : 'asm P.arch_info) (env0 : 'asm Env.env) loc (pe
     | None -> []
     | Some rty -> List.map (tt_type arch_info.pd env0) rty
   in
-  let name = L.unloc pe.pex_name in
-  Env.ExternFuns.push env0 (P.F.mk name) ({fs_tin; fs_tout}, loc)
+  let fdef =
+    P.{ e_loc   = loc;
+        e_name  = P.F.mk (L.unloc pe.pex_name);
+        e_tyin  = List.map P.gty_of_gety fs_tin;
+        e_tyout = List.map P.gty_of_gety fs_tout } in
+  Env.ExternFuns.push env0 fdef {fs_tin; fs_tout}
 
 (* -------------------------------------------------------------------- *)
 let tt_global_def pd env (gd:S.gpexpr) =

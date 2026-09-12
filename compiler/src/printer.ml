@@ -332,6 +332,14 @@ let pp_gexpr ~debug pp_len pp_var fmt = function
   | GEword e -> pp_ge ~debug pp_len pp_var fmt e
   | GEarray es -> Format.fprintf fmt "{@[%a@]}" (pp_ges ~debug pp_len pp_var) es
 
+let pp_extern pp_size fmt (name, tin, tout) =
+  let pp_rty fmt =
+    match tout with
+    | [] -> ()
+    | _  -> F.fprintf fmt " -> @[%a@]" (pp_list ",@ " (pp_gtype pp_size)) tout in
+  F.fprintf fmt "@[<hov 2>extern fn %s(%a)%t;@]"
+    name (pp_list ",@ " (pp_gtype pp_size)) tin pp_rty
+
 let pp_pitem ~debug pp_len pp_opn pp_var =
   let aux fmt = function
    | MIfun fd -> pp_pfun ~debug pp_len pp_opn pp_var fmt fd
@@ -344,6 +352,7 @@ let pp_pitem ~debug pp_len pp_opn pp_var =
         (pp_gtype pp_len) x.v_ty
         pp_var x
         (pp_gexpr ~debug pp_len pp_var) e
+   | MIextern e -> pp_extern pp_len fmt (e.e_name.fn_name, e.e_tyin, e.e_tyout)
  in
   aux
 
@@ -467,15 +476,11 @@ let pp_iprog ~debug pp_info pd msfsize asmOp fmt (gd, funcs) =
      (pp_globs pp_var) gd
      (pp_list "@ @ " (pp_fun_ ~debug ~pp_info pp_opn pp_var)) (List.rev funcs)
 
-(* let mktbl (funcs : List func) : ('ty list * 'ty list) Hf.t = *)
-(* extraer todas los tipos de las external functions, iterar sobre todos los cuerpos de funciones, ignorar los repetidos *)
 let pp_prog ~debug pd msfsize asmOp fmt ((gd, funcs):('info, 'asm) Prog.prog) =
   let pp_opn = pp_opn pd msfsize asmOp in
   let pp_var = pp_var ~debug in
-  (* let exttbl = mktbl funcs *)
   Format.fprintf fmt "@[<v>%a@ %a@]"
      (pp_globs pp_var) gd
-     (* TODO: pp_extern extbl *)
      (pp_list "@ @ " (pp_fun_ ~debug pp_opn pp_var)) (List.rev funcs)
 
 let pp_to_save ~debug fmt (x, ofs) =

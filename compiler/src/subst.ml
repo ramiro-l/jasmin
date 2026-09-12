@@ -190,7 +190,11 @@ let psubst_prog (prog:('info, 'asm) pprog) =
             f_tyout = List.map subst_ty fc.f_tyout;
             f_ret  = List.map (gsubst_vdest subst_v) fc.f_ret
           } in
-        g, fc::p in
+        g, fc::p
+    | MIextern _ :: items ->
+        (* External function declarations do not contribute to the typed program
+           (the corresponding calls are [Csyscall] instructions). *)
+        aux items in
     aux prog
 
 (* ---------------------------------------------------------------- *)

@@ -159,7 +159,7 @@ and eq_pinstr_r (x : _ pinstr_r) y =
       eq_plvals a e && b = f && c = g && eq_pexprs d h
   | Cassert (a, b), Cassert (c, d) -> eq_assertion (a, b) (c, d)
   | Csyscall (a, b, c), Csyscall (d, e, f) ->
-      eq_plvals a d && b = e && eq_pexprs c f
+      eq_plvals a d && eq_syscall_t b e && eq_pexprs c f
   | Cif (a, b, c), Cif (d, e, f) -> eq_pexpr a d && eq_pstmt b e && eq_pstmt c f
   | Cfor (a, b, c), Cfor (d, e, f) ->
       eq_pvar_i a d && eq_prange b e && eq_pstmt c f
@@ -171,6 +171,14 @@ and eq_pinstr_r (x : _ pinstr_r) y =
       | Ccall _ ),
       _ ) ->
       false
+
+and eq_syscall_t (x : pty Syscall_t.syscall_t) (y : pty Syscall_t.syscall_t) =
+  match (x, y) with
+  | Syscall_t.RandomBytes (a, b), Syscall_t.RandomBytes (c, d) -> a = c && b = d
+  | Syscall_t.ExternFun (n1, i1, o1), Syscall_t.ExternFun (n2, i2, o2) ->
+      String.equal n1 n2 && List.for_all2 eq_pty i1 i2
+      && List.for_all2 eq_pty o1 o2
+  | (Syscall_t.RandomBytes _ | Syscall_t.ExternFun _), _ -> false
 
 let eq_f_annot x y =
   let open FInfo in
@@ -205,10 +213,13 @@ let eq_pmod_item x y =
   | MIfun f, MIfun g -> eq_pfunc f g
   | MIparam (x, i), MIparam (y, j) -> eq_pvar x y && eq_pexpr i j
   | MIglobal (x, i), MIglobal (y, j) -> eq_pvar x y && eq_pgexpr i j
-  | (MIfun _ | MIparam _ | MIglobal _), _ -> false
+  | MIextern e, MIextern f ->
+      String.equal e.e_name.fn_name f.e_name.fn_name
+      && List.for_all2 eq_pty e.e_tyin f.e_tyin
+      && List.for_all2 eq_pty e.e_tyout f.e_tyout
+  | (MIfun _ | MIparam _ | MIglobal _ | MIextern _), _ -> false
 
 let eq_pmod_items x y = List.for_all2 eq_pmod_item x y
-
 (* ---------------------------------------------------------------- *)
 let parse arch_info ctxt fname =
   try
