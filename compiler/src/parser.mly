@@ -116,8 +116,6 @@ var:
 %inline extern_qident:
 | EXTERNCALL f = qident
     { f }
-| ns = nonempty_list(terminated(NID, COLONCOLON)) EXTERNCALL id = NID
-    { String.concat "::" (ns @ [id]) }
 
 extern_var:
 | x = loc(extern_qident) { x }
