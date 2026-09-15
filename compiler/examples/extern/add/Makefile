@@ -8,7 +8,7 @@ OBJ_DIR=build/obj
 OUT_TMP=build/out.txt
 EXPECTED=expected.txt
 
-BIN=main
+BIN=main.exe
 
 all:
 	mkdir -p $(ASM_DIR) $(OBJ_DIR)
