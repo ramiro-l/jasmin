@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Jasmin Compiler Pass-by-Pass Diff</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 20px; background: #f4f6f9; color: #333; }
+        h1 { text-align: center; color: #111; }
+        .step-container { background: #fff; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 30px; padding: 20px; }
+        h2 { border-bottom: 2px solid #eaeaea; padding-bottom: 8px; color: #0366d6; font-size: 1.2rem; }
+        pre { background: #f6f8fa; padding: 15px; border-radius: 6px; overflow-x: auto; font-family: SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace; font-size: 0.9rem; line-height: 1.45; margin: 0; }
+        table.diff { width: 100%; border-collapse: collapse; font-family: monospace; font-size: 0.85rem; }
+        table.diff td { padding: 2px 5px; vertical-align: top; }
+        .diff_header { background-color: #f1f8ff; text-align: right; width: 3em; color: #73c991; }
+        .diff_next { background-color: #fafbfc; }
+        .diff_add { background-color: #e6ffed; }
+        .diff_chg { background-color: #fffbdd; }
+        .diff_sub { background-color: #ffeef0; }
+    </style>
+</head>
+<body>
+    <h1>Evolución de Compilación Jasmin (Pass by Pass)</h1>
+    <div style="text-align: center; margin-bottom: 20px; color: #666;">Archivo analizado: <code>./compiler/tests/success/common/extern/extern_call.jazz</code></div>
+
+        <div class="step-container">
+            <h2>Paso 1: <code>-prmassert</code></h2>
+            <pre>/* -------------------------------------------------------------------- */
+/* After remove logical assertion */
+
+
+export
+fn main (reg u64 a.187, reg u64 b.188) -&gt; (reg u64) {
+  reg u64 r.189;
+  reg u64 __extern_0.190;
+  reg u64 __extern_1.191;
+  reg u64 __extern_2.192;
+  
+  __extern_0.190 = a.187; /* u64 */
+  __extern_1.191 = b.188; /* u64 */
+  __extern_2.192 = @add(__extern_0.190, __extern_1.191);
+  r.189 = __extern_2.192; /* u64 */
+  return (r.189);
+}
+
+
+</pre>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 2: <code>-pwintword</code></h2>
+            
+    <table class="diff" id="difflib_chg_to0__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -pwintword</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to0__0"><a href="#difflib_chg_to0__0">f</a></td><td class="diff_header" id="from0_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to0__0">f</a></td><td class="diff_header" id="to0_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to0__top">t</a></td><td class="diff_header" id="from0_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;remove&nbsp;logical&nbsp;assertion&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to0__top">t</a></td><td class="diff_header" id="to0_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;replace&nbsp;wint&nbsp;by&nbsp;word&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from0_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to0_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from0_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to0_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from0_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to0_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 3: <code>-prename</code></h2>
+            
+    <table class="diff" id="difflib_chg_to1__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -prename</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to1__0"><a href="#difflib_chg_to1__0">f</a></td><td class="diff_header" id="from1_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to1__0">f</a></td><td class="diff_header" id="to1_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to1__1">n</a></td><td class="diff_header" id="from1_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;replace&nbsp;wint&nbsp;by&nbsp;word&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to1__1">n</a></td><td class="diff_header" id="to1_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;add&nbsp;renaming&nbsp;assignments&nbsp;at&nbsp;export&nbsp;function&nbsp;boundaries&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from1_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to1_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from1_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to1_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from1_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to1_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>        
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to1__1"></td><td class="diff_header" id="from1_9">9</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_1.191;</td><td class="diff_next"></td><td class="diff_header" id="to1_9">9</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_1.191;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from1_10">10</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_2.192;</td><td class="diff_next"></td><td class="diff_header" id="to1_10">10</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_2.192;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from1_11">11</td><td nowrap="nowrap">&nbsp;&nbsp;</td><td class="diff_next"></td><td class="diff_header" id="to1_11">11</td><td nowrap="nowrap">&nbsp;&nbsp;</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to1__2">n</a></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"><a href="#difflib_chg_to1__2">n</a></td><td class="diff_header" id="to1_12">12</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;a.187&nbsp;=&nbsp;a.187;&nbsp;/*&nbsp;u64&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to1_13">13</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;b.188&nbsp;=&nbsp;b.188;&nbsp;/*&nbsp;u64&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from1_12">12</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_0.190&nbsp;=&nbsp;a.187;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to1_14">14</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_0.190&nbsp;=&nbsp;a.187;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next" id="difflib_chg_to1__2"></td><td class="diff_header" id="from1_13">13</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_1.191&nbsp;=&nbsp;b.188;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to1_15">15</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_1.191&nbsp;=&nbsp;b.188;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from1_14">14</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_2.192&nbsp;=&nbsp;@add(__extern_0.190,&nbsp;__extern_1.191);</td><td class="diff_next"></td><td class="diff_header" id="to1_16">16</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_2.192&nbsp;=&nbsp;@add(__extern_0.190,&nbsp;__extern_1.191);</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from1_15">15</td><td nowrap="nowrap">&nbsp;&nbsp;r.189&nbsp;=&nbsp;__extern_2.192;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to1_17">17</td><td nowrap="nowrap">&nbsp;&nbsp;r.189&nbsp;=&nbsp;__extern_2.192;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to1__top">t</a></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"><a href="#difflib_chg_to1__top">t</a></td><td class="diff_header" id="to1_18">18</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;r.189&nbsp;=&nbsp;r.189;&nbsp;/*&nbsp;u64&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from1_16">16</td><td nowrap="nowrap">&nbsp;&nbsp;return&nbsp;(r.189);</td><td class="diff_next"></td><td class="diff_header" id="to1_19">19</td><td nowrap="nowrap">&nbsp;&nbsp;return&nbsp;(r.189);</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from1_17">17</td><td nowrap="nowrap">}</td><td class="diff_next"></td><td class="diff_header" id="to1_20">20</td><td nowrap="nowrap">}</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from1_18">18</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to1_21">21</td><td nowrap="nowrap"></td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 4: <code>-parraycopy</code></h2>
+            
+    <table class="diff" id="difflib_chg_to2__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -parraycopy</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to2__0"><a href="#difflib_chg_to2__0">f</a></td><td class="diff_header" id="from2_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to2__0">f</a></td><td class="diff_header" id="to2_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to2__top">t</a></td><td class="diff_header" id="from2_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;add&nbsp;renaming&nbsp;assignments&nbsp;at&nbsp;export&nbsp;function&nbsp;boundaries&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to2__top">t</a></td><td class="diff_header" id="to2_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;array&nbsp;copy&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from2_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to2_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from2_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to2_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from2_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to2_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 5: <code>-paddarrinit</code></h2>
+            
+    <table class="diff" id="difflib_chg_to3__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -paddarrinit</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to3__0"><a href="#difflib_chg_to3__0">f</a></td><td class="diff_header" id="from3_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to3__0">f</a></td><td class="diff_header" id="to3_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to3__top">t</a></td><td class="diff_header" id="from3_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;array&nbsp;copy&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to3__top">t</a></td><td class="diff_header" id="to3_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;add&nbsp;array&nbsp;initialisation&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from3_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to3_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from3_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to3_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from3_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to3_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 6: <code>-plowerspill</code></h2>
+            
+    <table class="diff" id="difflib_chg_to4__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -plowerspill</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to4__0"><a href="#difflib_chg_to4__0">f</a></td><td class="diff_header" id="from4_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to4__0">f</a></td><td class="diff_header" id="to4_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to4__top">t</a></td><td class="diff_header" id="from4_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;add&nbsp;array&nbsp;initialisation&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to4__top">t</a></td><td class="diff_header" id="to4_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;lower&nbsp;spill/unspill&nbsp;instructions&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from4_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to4_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from4_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to4_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from4_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to4_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 7: <code>-pinline</code></h2>
+            
+    <table class="diff" id="difflib_chg_to5__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -pinline</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to5__0"><a href="#difflib_chg_to5__0">f</a></td><td class="diff_header" id="from5_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to5__0">f</a></td><td class="diff_header" id="to5_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to5__top">t</a></td><td class="diff_header" id="from5_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;lower&nbsp;spill/unspill&nbsp;instructions&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to5__top">t</a></td><td class="diff_header" id="to5_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;inlining&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from5_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to5_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from5_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to5_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from5_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to5_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 8: <code>-punroll</code></h2>
+            
+    <table class="diff" id="difflib_chg_to6__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -punroll</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to6__0"><a href="#difflib_chg_to6__0">f</a></td><td class="diff_header" id="from6_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to6__0">f</a></td><td class="diff_header" id="to6_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to6__top">t</a></td><td class="diff_header" id="from6_2">2</td><td nowrap="nowrap">/*&nbsp;After&nbsp;<span class="diff_chg">i</span>nlin<span class="diff_sub">in</span>g&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to6__top">t</a></td><td class="diff_header" id="to6_2">2</td><td nowrap="nowrap">/*&nbsp;After&nbsp;<span class="diff_chg">u</span>n<span class="diff_add">rol</span>ling&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from6_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to6_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from6_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to6_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from6_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to6_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 9: <code>-prmfunc</code></h2>
+            
+    <table class="diff" id="difflib_chg_to7__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -prmfunc</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to7__0"><a href="#difflib_chg_to7__0">f</a></td><td class="diff_header" id="from7_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to7__0">f</a></td><td class="diff_header" id="to7_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to7__1">n</a></td><td class="diff_header" id="from7_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;unrolling&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to7__1">n</a></td><td class="diff_header" id="to7_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;remove&nbsp;unused&nbsp;function&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from7_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from7_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from7_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to7_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>        
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to7__1"></td><td class="diff_header" id="from7_20">20</td><td nowrap="nowrap">}</td><td class="diff_next"></td><td class="diff_header" id="to7_20">20</td><td nowrap="nowrap">}</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from7_21">21</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_21">21</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from7_22">22</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_22">22</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to7__top">t</a></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"><a href="#difflib_chg_to7__top">t</a></td><td class="diff_header" id="to7_23">23</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_24">24</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;remove&nbsp;unused&nbsp;function&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_25">25</td><td nowrap="nowrap"><span class="diff_add">&nbsp;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_26">26</td><td nowrap="nowrap"><span class="diff_add">&nbsp;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_27">27</td><td nowrap="nowrap"><span class="diff_add">export</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_28">28</td><td nowrap="nowrap"><span class="diff_add">fn&nbsp;main&nbsp;(reg&nbsp;u64&nbsp;a.187,&nbsp;reg&nbsp;u64&nbsp;b.188)&nbsp;-&gt;&nbsp;(reg&nbsp;u64)&nbsp;{</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_29">29</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.189;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_30">30</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_0.190;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_31">31</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_1.191;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_32">32</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_2.192;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_33">33</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_34">34</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;a.187&nbsp;=&nbsp;a.187;&nbsp;/*&nbsp;u64&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_35">35</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;b.188&nbsp;=&nbsp;b.188;&nbsp;/*&nbsp;u64&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_36">36</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;__extern_0.190&nbsp;=&nbsp;a.187;&nbsp;/*&nbsp;u64&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_37">37</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;__extern_1.191&nbsp;=&nbsp;b.188;&nbsp;/*&nbsp;u64&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_38">38</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;__extern_2.192&nbsp;=&nbsp;@add(__extern_0.190,&nbsp;__extern_1.191);</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_39">39</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;r.189&nbsp;=&nbsp;__extern_2.192;&nbsp;/*&nbsp;u64&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_40">40</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;r.189&nbsp;=&nbsp;r.189;&nbsp;/*&nbsp;u64&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_41">41</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;return&nbsp;(r.189);</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_42">42</td><td nowrap="nowrap"><span class="diff_add">}</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_43">43</td><td nowrap="nowrap"><span class="diff_add">&nbsp;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to7_44">44</td><td nowrap="nowrap"><span class="diff_add">&nbsp;</span></td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 10: <code>-psplitting</code></h2>
+            
+    <table class="diff" id="difflib_chg_to8__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -psplitting</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to8__0"><a href="#difflib_chg_to8__0">f</a></td><td class="diff_header" id="from8_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to8__0">f</a></td><td class="diff_header" id="to8_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to8__1">n</a></td><td class="diff_header" id="from8_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;remove&nbsp;unused&nbsp;function&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to8__1">n</a></td><td class="diff_header" id="to8_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;liverange&nbsp;splitting&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to8_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next" id="difflib_chg_to8__1"></td><td class="diff_header" id="from8_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to8_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to8_5">5</td><td nowrap="nowrap">export</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_6">6</td><td nowrap="nowrap">fn&nbsp;main&nbsp;(reg&nbsp;u64&nbsp;a.187,&nbsp;reg&nbsp;u64&nbsp;b.188)&nbsp;-&gt;&nbsp;(reg&nbsp;u64)&nbsp;{</td><td class="diff_next"></td><td class="diff_header" id="to8_6">6</td><td nowrap="nowrap">fn&nbsp;main&nbsp;(reg&nbsp;u64&nbsp;a.187,&nbsp;reg&nbsp;u64&nbsp;b.188)&nbsp;-&gt;&nbsp;(reg&nbsp;u64)&nbsp;{</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to8__2">n</a></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"><a href="#difflib_chg_to8__2">n</a></td><td class="diff_header" id="to8_7">7</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;reg&nbsp;u64&nbsp;a.200;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_7">7</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;<span class="diff_chg">r</span>.1<span class="diff_sub">89</span>;</td><td class="diff_next"></td><td class="diff_header" id="to8_8">8</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;<span class="diff_chg">b</span>.<span class="diff_add">20</span>1;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_8">8</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_0.<span class="diff_chg">19</span>0;</td><td class="diff_next"></td><td class="diff_header" id="to8_9">9</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_0.<span class="diff_chg">2</span>0<span class="diff_add">2</span>;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_9">9</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_1.<span class="diff_chg">191</span>;</td><td class="diff_next"></td><td class="diff_header" id="to8_10">10</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_1.<span class="diff_chg">203</span>;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_10">10</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_2.<span class="diff_sub">19</span>2;</td><td class="diff_next"></td><td class="diff_header" id="to8_11">11</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_2.2<span class="diff_add">04</span>;</td></tr>
+            <tr><td class="diff_next" id="difflib_chg_to8__2"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to8_12">12</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.205;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to8_13">13</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.206;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_11">11</td><td nowrap="nowrap">&nbsp;&nbsp;</td><td class="diff_next"></td><td class="diff_header" id="to8_14">14</td><td nowrap="nowrap">&nbsp;&nbsp;</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to8__3">n</a></td><td class="diff_header" id="from8_12">12</td><td nowrap="nowrap">&nbsp;&nbsp;a.<span class="diff_chg">187</span>&nbsp;=&nbsp;a.187;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to8__3">n</a></td><td class="diff_header" id="to8_15">15</td><td nowrap="nowrap">&nbsp;&nbsp;a.<span class="diff_chg">200</span>&nbsp;=&nbsp;a.187;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_13">13</td><td nowrap="nowrap">&nbsp;&nbsp;b.1<span class="diff_sub">88</span>&nbsp;=&nbsp;b.188;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to8_16">16</td><td nowrap="nowrap">&nbsp;&nbsp;b.<span class="diff_add">20</span>1&nbsp;=&nbsp;b.188;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_14">14</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_0.<span class="diff_chg">19</span>0&nbsp;=&nbsp;a.<span class="diff_chg">187</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to8_17">17</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_0.<span class="diff_chg">2</span>0<span class="diff_add">2</span>&nbsp;=&nbsp;a.<span class="diff_chg">200</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_15">15</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_1.<span class="diff_chg">191</span>&nbsp;=&nbsp;b.1<span class="diff_sub">88</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to8_18">18</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_1.<span class="diff_chg">203</span>&nbsp;=&nbsp;b.<span class="diff_add">20</span>1;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_16">16</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_2.<span class="diff_sub">19</span>2&nbsp;=&nbsp;@add(__extern_0.<span class="diff_chg">19</span>0,&nbsp;__extern_1.<span class="diff_chg">191</span>);</td><td class="diff_next"></td><td class="diff_header" id="to8_19">19</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_2.2<span class="diff_add">04</span>&nbsp;=&nbsp;@add(__extern_0.<span class="diff_chg">2</span>0<span class="diff_add">2</span>,&nbsp;__extern_1.<span class="diff_chg">203</span>);</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_17">17</td><td nowrap="nowrap">&nbsp;&nbsp;r.<span class="diff_chg">189</span>&nbsp;=&nbsp;__extern_2.<span class="diff_sub">19</span>2;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to8_20">20</td><td nowrap="nowrap">&nbsp;&nbsp;r.<span class="diff_chg">205</span>&nbsp;=&nbsp;__extern_2.2<span class="diff_add">04</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_18">18</td><td nowrap="nowrap">&nbsp;&nbsp;r.<span class="diff_chg">189</span>&nbsp;=&nbsp;r.<span class="diff_chg">189</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to8_21">21</td><td nowrap="nowrap">&nbsp;&nbsp;r.<span class="diff_chg">206</span>&nbsp;=&nbsp;r.<span class="diff_chg">205</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_19">19</td><td nowrap="nowrap">&nbsp;&nbsp;return&nbsp;(r.<span class="diff_chg">189</span>);</td><td class="diff_next"></td><td class="diff_header" id="to8_22">22</td><td nowrap="nowrap">&nbsp;&nbsp;return&nbsp;(r.<span class="diff_chg">206</span>);</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_20">20</td><td nowrap="nowrap">}</td><td class="diff_next"></td><td class="diff_header" id="to8_23">23</td><td nowrap="nowrap">}</td></tr>
+            <tr><td class="diff_next" id="difflib_chg_to8__3"></td><td class="diff_header" id="from8_21">21</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to8_24">24</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_22">22</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to8_25">25</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_23">23</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to8_26">26</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to8__4">n</a></td><td class="diff_header" id="from8_24">24</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;remove&nbsp;unused&nbsp;function&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to8__4">n</a></td><td class="diff_header" id="to8_27">27</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;liverange&nbsp;splitting&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_25">25</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to8_28">28</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next" id="difflib_chg_to8__4"></td><td class="diff_header" id="from8_26">26</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to8_29">29</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_27">27</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to8_30">30</td><td nowrap="nowrap">export</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_28">28</td><td nowrap="nowrap">fn&nbsp;main&nbsp;(reg&nbsp;u64&nbsp;a.187,&nbsp;reg&nbsp;u64&nbsp;b.188)&nbsp;-&gt;&nbsp;(reg&nbsp;u64)&nbsp;{</td><td class="diff_next"></td><td class="diff_header" id="to8_31">31</td><td nowrap="nowrap">fn&nbsp;main&nbsp;(reg&nbsp;u64&nbsp;a.187,&nbsp;reg&nbsp;u64&nbsp;b.188)&nbsp;-&gt;&nbsp;(reg&nbsp;u64)&nbsp;{</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to8__5">n</a></td><td class="diff_header" id="from8_29">29</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;<span class="diff_chg">r</span>.<span class="diff_chg">1</span>8<span class="diff_sub">9</span>;</td><td class="diff_next"><a href="#difflib_chg_to8__5">n</a></td><td class="diff_header" id="to8_32">32</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;<span class="diff_chg">a</span>.<span class="diff_chg">20</span>8;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to8_33">33</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;reg&nbsp;u64&nbsp;b.209;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_30">30</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_0.1<span class="diff_sub">9</span>0;</td><td class="diff_next"></td><td class="diff_header" id="to8_34">34</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_0.<span class="diff_add">2</span>10;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_31">31</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_1.1<span class="diff_sub">9</span>1;</td><td class="diff_next"></td><td class="diff_header" id="to8_35">35</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_1.<span class="diff_add">2</span>11;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_32">32</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_2.1<span class="diff_sub">9</span>2;</td><td class="diff_next"></td><td class="diff_header" id="to8_36">36</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_2.<span class="diff_add">2</span>12;</td></tr>
+            <tr><td class="diff_next" id="difflib_chg_to8__5"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to8_37">37</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.213;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to8_38">38</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.214;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_33">33</td><td nowrap="nowrap">&nbsp;&nbsp;</td><td class="diff_next"></td><td class="diff_header" id="to8_39">39</td><td nowrap="nowrap">&nbsp;&nbsp;</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to8__top">t</a></td><td class="diff_header" id="from8_34">34</td><td nowrap="nowrap">&nbsp;&nbsp;a.<span class="diff_chg">1</span>8<span class="diff_sub">7</span>&nbsp;=&nbsp;a.187;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to8__top">t</a></td><td class="diff_header" id="to8_40">40</td><td nowrap="nowrap">&nbsp;&nbsp;a.<span class="diff_chg">20</span>8&nbsp;=&nbsp;a.187;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_35">35</td><td nowrap="nowrap">&nbsp;&nbsp;b.<span class="diff_chg">188</span>&nbsp;=&nbsp;b.188;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to8_41">41</td><td nowrap="nowrap">&nbsp;&nbsp;b.<span class="diff_chg">209</span>&nbsp;=&nbsp;b.188;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_36">36</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_0.1<span class="diff_sub">9</span>0&nbsp;=&nbsp;a.<span class="diff_chg">1</span>8<span class="diff_sub">7</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to8_42">42</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_0.<span class="diff_add">2</span>10&nbsp;=&nbsp;a.<span class="diff_chg">20</span>8;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_37">37</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_1.1<span class="diff_sub">9</span>1&nbsp;=&nbsp;b.<span class="diff_chg">188</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to8_43">43</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_1.<span class="diff_add">2</span>11&nbsp;=&nbsp;b.<span class="diff_chg">209</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_38">38</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_2.1<span class="diff_sub">9</span>2&nbsp;=&nbsp;@add(__extern_0.1<span class="diff_sub">9</span>0,&nbsp;__extern_1.1<span class="diff_sub">9</span>1);</td><td class="diff_next"></td><td class="diff_header" id="to8_44">44</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_2.<span class="diff_add">2</span>12&nbsp;=&nbsp;@add(__extern_0.<span class="diff_add">2</span>10,&nbsp;__extern_1.<span class="diff_add">2</span>11);</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_39">39</td><td nowrap="nowrap">&nbsp;&nbsp;r.1<span class="diff_chg">89</span>&nbsp;=&nbsp;__extern_2.1<span class="diff_sub">9</span>2;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to8_45">45</td><td nowrap="nowrap">&nbsp;&nbsp;r.<span class="diff_add">2</span>1<span class="diff_chg">3</span>&nbsp;=&nbsp;__extern_2.<span class="diff_add">2</span>12;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_40">40</td><td nowrap="nowrap">&nbsp;&nbsp;r.1<span class="diff_chg">89</span>&nbsp;=&nbsp;r.1<span class="diff_chg">89</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to8_46">46</td><td nowrap="nowrap">&nbsp;&nbsp;r.<span class="diff_add">2</span>1<span class="diff_chg">4</span>&nbsp;=&nbsp;r.<span class="diff_add">2</span>1<span class="diff_chg">3</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_41">41</td><td nowrap="nowrap">&nbsp;&nbsp;return&nbsp;(r.1<span class="diff_chg">89</span>);</td><td class="diff_next"></td><td class="diff_header" id="to8_47">47</td><td nowrap="nowrap">&nbsp;&nbsp;return&nbsp;(r.<span class="diff_add">2</span>1<span class="diff_chg">4</span>);</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_42">42</td><td nowrap="nowrap">}</td><td class="diff_next"></td><td class="diff_header" id="to8_48">48</td><td nowrap="nowrap">}</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_43">43</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to8_49">49</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from8_44">44</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to8_50">50</td><td nowrap="nowrap"></td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 11: <code>-prenaming</code></h2>
+            
+    <table class="diff" id="difflib_chg_to9__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -prenaming</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to9__0"><a href="#difflib_chg_to9__0">f</a></td><td class="diff_header" id="from9_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to9__0">f</a></td><td class="diff_header" id="to9_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to9__1">n</a></td><td class="diff_header" id="from9_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;liverange&nbsp;splitting&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to9__1">n</a></td><td class="diff_header" id="to9_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;variable&nbsp;renaming&nbsp;to&nbsp;remove&nbsp;copies&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from9_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to9_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from9_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to9_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from9_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to9_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>        
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to9__1"></td><td class="diff_header" id="from9_24">24</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to9_24">24</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from9_25">25</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to9_25">25</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from9_26">26</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to9_26">26</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to9__top">t</a></td><td class="diff_header" id="from9_27">27</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;liverange&nbsp;splitting&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to9__top">t</a></td><td class="diff_header" id="to9_27">27</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;variable&nbsp;renaming&nbsp;to&nbsp;remove&nbsp;copies&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from9_28">28</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to9_28">28</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from9_29">29</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to9_29">29</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from9_30">30</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to9_30">30</td><td nowrap="nowrap">export</td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 12: <code>-prmphi</code></h2>
+            
+    <table class="diff" id="difflib_chg_to10__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -prmphi</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to10__0"><a href="#difflib_chg_to10__0">f</a></td><td class="diff_header" id="from10_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to10__0">f</a></td><td class="diff_header" id="to10_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to10__1">n</a></td><td class="diff_header" id="from10_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;variable&nbsp;renaming&nbsp;to&nbsp;remove&nbsp;copies&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to10__1">n</a></td><td class="diff_header" id="to10_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;remove&nbsp;phi&nbsp;nodes&nbsp;introduced&nbsp;by&nbsp;splitting&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from10_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to10_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from10_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to10_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from10_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to10_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>        
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to10__1"></td><td class="diff_header" id="from10_24">24</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to10_24">24</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from10_25">25</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to10_25">25</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from10_26">26</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to10_26">26</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to10__top">t</a></td><td class="diff_header" id="from10_27">27</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;variable&nbsp;renaming&nbsp;to&nbsp;remove&nbsp;copies&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to10__top">t</a></td><td class="diff_header" id="to10_27">27</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;remove&nbsp;phi&nbsp;nodes&nbsp;introduced&nbsp;by&nbsp;splitting&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from10_28">28</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to10_28">28</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from10_29">29</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to10_29">29</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from10_30">30</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to10_30">30</td><td nowrap="nowrap">export</td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 13: <code>-prenamingd</code></h2>
+            
+    <table class="diff" id="difflib_chg_to11__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -prenamingd</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to11__0"><a href="#difflib_chg_to11__0">f</a></td><td class="diff_header" id="from11_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to11__0">f</a></td><td class="diff_header" id="to11_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to11__1">n</a></td><td class="diff_header" id="from11_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;remove&nbsp;phi&nbsp;nodes&nbsp;introduced&nbsp;by&nbsp;splitting&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to11__1">n</a></td><td class="diff_header" id="to11_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;dead&nbsp;code&nbsp;after&nbsp;variable&nbsp;renaming&nbsp;to&nbsp;remove&nbsp;copies&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from11_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to11_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from11_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to11_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from11_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to11_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>        
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to11__1"></td><td class="diff_header" id="from11_24">24</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to11_24">24</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from11_25">25</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to11_25">25</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from11_26">26</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to11_26">26</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to11__top">t</a></td><td class="diff_header" id="from11_27">27</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;remove&nbsp;phi&nbsp;nodes&nbsp;introduced&nbsp;by&nbsp;splitting&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to11__top">t</a></td><td class="diff_header" id="to11_27">27</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;dead&nbsp;code&nbsp;after&nbsp;variable&nbsp;renaming&nbsp;to&nbsp;remove&nbsp;copies&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from11_28">28</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to11_28">28</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from11_29">29</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to11_29">29</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from11_30">30</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to11_30">30</td><td nowrap="nowrap">export</td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 14: <code>-prmarrinit</code></h2>
+            
+    <table class="diff" id="difflib_chg_to12__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -prmarrinit</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to12__0"><a href="#difflib_chg_to12__0">f</a></td><td class="diff_header" id="from12_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to12__0">f</a></td><td class="diff_header" id="to12_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to12__1">n</a></td><td class="diff_header" id="from12_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;dead&nbsp;code&nbsp;after&nbsp;variable&nbsp;renaming&nbsp;to&nbsp;remove&nbsp;copies&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to12__1">n</a></td><td class="diff_header" id="to12_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;remove&nbsp;array&nbsp;initialisation&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to12_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to12_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to12_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>        
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to12__1"></td><td class="diff_header" id="from12_23">23</td><td nowrap="nowrap">}</td><td class="diff_next"></td><td class="diff_header" id="to12_23">23</td><td nowrap="nowrap">}</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_24">24</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to12_24">24</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_25">25</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to12_25">25</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to12__top">t</a></td><td class="diff_header" id="from12_26">26</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to12__top">t</a></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_27">27</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;dead&nbsp;code&nbsp;after&nbsp;variable&nbsp;renaming&nbsp;to&nbsp;remove&nbsp;copies&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_28">28</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_29">29</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_30">30</td><td nowrap="nowrap"><span class="diff_sub">export</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_31">31</td><td nowrap="nowrap"><span class="diff_sub">fn&nbsp;main&nbsp;(reg&nbsp;u64&nbsp;a.187,&nbsp;reg&nbsp;u64&nbsp;b.188)&nbsp;-&gt;&nbsp;(reg&nbsp;u64)&nbsp;{</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_32">32</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;a.208;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_33">33</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;b.209;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_34">34</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_0.210;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_35">35</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_1.211;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_36">36</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_2.212;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_37">37</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.213;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_38">38</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.214;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_39">39</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_40">40</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;a.208&nbsp;=&nbsp;a.187;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_41">41</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;b.209&nbsp;=&nbsp;b.188;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_42">42</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;__extern_0.210&nbsp;=&nbsp;a.208;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_43">43</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;__extern_1.211&nbsp;=&nbsp;b.209;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_44">44</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;__extern_2.212&nbsp;=&nbsp;@add(__extern_0.210,&nbsp;__extern_1.211);</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_45">45</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;r.213&nbsp;=&nbsp;__extern_2.212;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_46">46</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;r.214&nbsp;=&nbsp;r.213;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_47">47</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;return&nbsp;(r.214);</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_48">48</td><td nowrap="nowrap"><span class="diff_sub">}</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_49">49</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from12_50">50</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 15: <code>-pmakeref</code></h2>
+            
+    <table class="diff" id="difflib_chg_to13__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -pmakeref</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to13__0"><a href="#difflib_chg_to13__0">f</a></td><td class="diff_header" id="from13_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to13__0">f</a></td><td class="diff_header" id="to13_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to13__top">t</a></td><td class="diff_header" id="from13_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;remove&nbsp;array&nbsp;initialisation&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to13__top">t</a></td><td class="diff_header" id="to13_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;add&nbsp;assignments&nbsp;before&nbsp;and&nbsp;after&nbsp;call&nbsp;to&nbsp;ensure&nbsp;that&nbsp;arguments&nbsp;and&nbsp;results&nbsp;are&nbsp;ref&nbsp;ptr&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from13_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to13_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from13_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to13_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from13_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to13_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 16: <code>-parrexp</code></h2>
+            
+    <table class="diff" id="difflib_chg_to14__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -parrexp</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to14__0"><a href="#difflib_chg_to14__0">f</a></td><td class="diff_header" id="from14_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to14__0">f</a></td><td class="diff_header" id="to14_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to14__top">t</a></td><td class="diff_header" id="from14_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;add&nbsp;assignments&nbsp;before&nbsp;and&nbsp;after&nbsp;call&nbsp;to&nbsp;ensure&nbsp;that&nbsp;arguments&nbsp;and&nbsp;results&nbsp;are&nbsp;ref&nbsp;ptr&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to14__top">t</a></td><td class="diff_header" id="to14_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;expansion&nbsp;of&nbsp;register&nbsp;arrays&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from14_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to14_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from14_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to14_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from14_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to14_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 17: <code>-psplitting</code></h2>
+            
+    <table class="diff" id="difflib_chg_to15__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -psplitting</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to15__0"><a href="#difflib_chg_to15__0">f</a></td><td class="diff_header" id="from15_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to15__0">f</a></td><td class="diff_header" id="to15_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to15__1">n</a></td><td class="diff_header" id="from15_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;expansion&nbsp;of&nbsp;register&nbsp;arrays&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to15__1">n</a></td><td class="diff_header" id="to15_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;liverange&nbsp;splitting&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from15_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from15_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from15_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to15_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>        
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to15__1"></td><td class="diff_header" id="from15_23">23</td><td nowrap="nowrap">}</td><td class="diff_next"></td><td class="diff_header" id="to15_23">23</td><td nowrap="nowrap">}</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from15_24">24</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_24">24</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from15_25">25</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_25">25</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to15__top">t</a></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"><a href="#difflib_chg_to15__top">t</a></td><td class="diff_header" id="to15_26">26</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_27">27</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;liverange&nbsp;splitting&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_28">28</td><td nowrap="nowrap"><span class="diff_add">&nbsp;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_29">29</td><td nowrap="nowrap"><span class="diff_add">&nbsp;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_30">30</td><td nowrap="nowrap"><span class="diff_add">export</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_31">31</td><td nowrap="nowrap"><span class="diff_add">fn&nbsp;main&nbsp;(reg&nbsp;u64&nbsp;a.187,&nbsp;reg&nbsp;u64&nbsp;b.188)&nbsp;-&gt;&nbsp;(reg&nbsp;u64)&nbsp;{</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_32">32</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;reg&nbsp;u64&nbsp;a.208;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_33">33</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;reg&nbsp;u64&nbsp;b.209;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_34">34</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_0.210;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_35">35</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_1.211;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_36">36</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_2.212;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_37">37</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.213;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_38">38</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.214;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_39">39</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_40">40</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;a.208&nbsp;=&nbsp;a.187;&nbsp;/*&nbsp;u64&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_41">41</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;b.209&nbsp;=&nbsp;b.188;&nbsp;/*&nbsp;u64&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_42">42</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;__extern_0.210&nbsp;=&nbsp;a.208;&nbsp;/*&nbsp;u64&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_43">43</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;__extern_1.211&nbsp;=&nbsp;b.209;&nbsp;/*&nbsp;u64&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_44">44</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;__extern_2.212&nbsp;=&nbsp;@add(__extern_0.210,&nbsp;__extern_1.211);</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_45">45</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;r.213&nbsp;=&nbsp;__extern_2.212;&nbsp;/*&nbsp;u64&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_46">46</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;r.214&nbsp;=&nbsp;r.213;&nbsp;/*&nbsp;u64&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_47">47</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;return&nbsp;(r.214);</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_48">48</td><td nowrap="nowrap"><span class="diff_add">}</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_49">49</td><td nowrap="nowrap"><span class="diff_add">&nbsp;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to15_50">50</td><td nowrap="nowrap"><span class="diff_add">&nbsp;</span></td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 18: <code>-prmglobals</code></h2>
+            
+    <table class="diff" id="difflib_chg_to16__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -prmglobals</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to16__0"><a href="#difflib_chg_to16__0">f</a></td><td class="diff_header" id="from16_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to16__0">f</a></td><td class="diff_header" id="to16_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to16__1">n</a></td><td class="diff_header" id="from16_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;liverange&nbsp;splitting&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to16__1">n</a></td><td class="diff_header" id="to16_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;remove&nbsp;globals&nbsp;variables&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to16_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next" id="difflib_chg_to16__1"></td><td class="diff_header" id="from16_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to16_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to16_5">5</td><td nowrap="nowrap">export</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_6">6</td><td nowrap="nowrap">fn&nbsp;main&nbsp;(reg&nbsp;u64&nbsp;a.187,&nbsp;reg&nbsp;u64&nbsp;b.188)&nbsp;-&gt;&nbsp;(reg&nbsp;u64)&nbsp;{</td><td class="diff_next"></td><td class="diff_header" id="to16_6">6</td><td nowrap="nowrap">fn&nbsp;main&nbsp;(reg&nbsp;u64&nbsp;a.187,&nbsp;reg&nbsp;u64&nbsp;b.188)&nbsp;-&gt;&nbsp;(reg&nbsp;u64)&nbsp;{</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to16__2">n</a></td><td class="diff_header" id="from16_7">7</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;a.20<span class="diff_chg">0</span>;</td><td class="diff_next"><a href="#difflib_chg_to16__2">n</a></td><td class="diff_header" id="to16_7">7</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;a.20<span class="diff_chg">7</span>;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_8">8</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;b.20<span class="diff_chg">1</span>;</td><td class="diff_next"></td><td class="diff_header" id="to16_8">8</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;b.20<span class="diff_chg">8</span>;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_9">9</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_0.20<span class="diff_chg">2</span>;</td><td class="diff_next"></td><td class="diff_header" id="to16_9">9</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_0.20<span class="diff_chg">9</span>;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_10">10</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_1.20<span class="diff_sub">3</span>;</td><td class="diff_next"></td><td class="diff_header" id="to16_10">10</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_1.2<span class="diff_add">1</span>0;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_11">11</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_2.2<span class="diff_chg">04</span>;</td><td class="diff_next"></td><td class="diff_header" id="to16_11">11</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_2.2<span class="diff_chg">11</span>;</td></tr>
+            <tr><td class="diff_next" id="difflib_chg_to16__2"></td><td class="diff_header" id="from16_12">12</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.2<span class="diff_chg">05</span>;</td><td class="diff_next"></td><td class="diff_header" id="to16_12">12</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.2<span class="diff_chg">12</span>;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_13">13</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.2<span class="diff_chg">06</span>;</td><td class="diff_next"></td><td class="diff_header" id="to16_13">13</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.2<span class="diff_chg">13</span>;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_14">14</td><td nowrap="nowrap">&nbsp;&nbsp;</td><td class="diff_next"></td><td class="diff_header" id="to16_14">14</td><td nowrap="nowrap">&nbsp;&nbsp;</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to16__3">n</a></td><td class="diff_header" id="from16_15">15</td><td nowrap="nowrap">&nbsp;&nbsp;a.20<span class="diff_chg">0</span>&nbsp;=&nbsp;a.187;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to16__3">n</a></td><td class="diff_header" id="to16_15">15</td><td nowrap="nowrap">&nbsp;&nbsp;a.20<span class="diff_chg">7</span>&nbsp;=&nbsp;a.187;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_16">16</td><td nowrap="nowrap">&nbsp;&nbsp;b.20<span class="diff_chg">1</span>&nbsp;=&nbsp;b.188;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to16_16">16</td><td nowrap="nowrap">&nbsp;&nbsp;b.20<span class="diff_chg">8</span>&nbsp;=&nbsp;b.188;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_17">17</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_0.20<span class="diff_chg">2</span>&nbsp;=&nbsp;a.20<span class="diff_chg">0</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to16_17">17</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_0.20<span class="diff_chg">9</span>&nbsp;=&nbsp;a.20<span class="diff_chg">7</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_18">18</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_1.20<span class="diff_sub">3</span>&nbsp;=&nbsp;b.20<span class="diff_chg">1</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to16_18">18</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_1.2<span class="diff_add">1</span>0&nbsp;=&nbsp;b.20<span class="diff_chg">8</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_19">19</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_2.2<span class="diff_chg">04</span>&nbsp;=&nbsp;@add(__extern_0.20<span class="diff_chg">2</span>,&nbsp;__extern_1.20<span class="diff_sub">3</span>);</td><td class="diff_next"></td><td class="diff_header" id="to16_19">19</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_2.2<span class="diff_chg">11</span>&nbsp;=&nbsp;@add(__extern_0.20<span class="diff_chg">9</span>,&nbsp;__extern_1.2<span class="diff_add">1</span>0);</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_20">20</td><td nowrap="nowrap">&nbsp;&nbsp;r.2<span class="diff_chg">05</span>&nbsp;=&nbsp;__extern_2.2<span class="diff_chg">04</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to16_20">20</td><td nowrap="nowrap">&nbsp;&nbsp;r.2<span class="diff_chg">12</span>&nbsp;=&nbsp;__extern_2.2<span class="diff_chg">11</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_21">21</td><td nowrap="nowrap">&nbsp;&nbsp;r.2<span class="diff_chg">06</span>&nbsp;=&nbsp;r.2<span class="diff_chg">05</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to16_21">21</td><td nowrap="nowrap">&nbsp;&nbsp;r.2<span class="diff_chg">13</span>&nbsp;=&nbsp;r.2<span class="diff_chg">12</span>;&nbsp;/*&nbsp;u64&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_22">22</td><td nowrap="nowrap">&nbsp;&nbsp;return&nbsp;(r.2<span class="diff_chg">06</span>);</td><td class="diff_next"></td><td class="diff_header" id="to16_22">22</td><td nowrap="nowrap">&nbsp;&nbsp;return&nbsp;(r.2<span class="diff_chg">13</span>);</td></tr>
+            <tr><td class="diff_next" id="difflib_chg_to16__3"></td><td class="diff_header" id="from16_23">23</td><td nowrap="nowrap">}</td><td class="diff_next"></td><td class="diff_header" id="to16_23">23</td><td nowrap="nowrap">}</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_24">24</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to16_24">24</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_25">25</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to16_25">25</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to16__top">t</a></td><td class="diff_header" id="from16_26">26</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to16__top">t</a></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_27">27</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;liverange&nbsp;splitting&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_28">28</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_29">29</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_30">30</td><td nowrap="nowrap"><span class="diff_sub">export</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_31">31</td><td nowrap="nowrap"><span class="diff_sub">fn&nbsp;main&nbsp;(reg&nbsp;u64&nbsp;a.187,&nbsp;reg&nbsp;u64&nbsp;b.188)&nbsp;-&gt;&nbsp;(reg&nbsp;u64)&nbsp;{</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_32">32</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;a.208;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_33">33</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;b.209;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_34">34</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_0.210;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_35">35</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_1.211;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_36">36</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_2.212;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_37">37</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.213;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_38">38</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.214;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_39">39</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_40">40</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;a.208&nbsp;=&nbsp;a.187;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_41">41</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;b.209&nbsp;=&nbsp;b.188;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_42">42</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;__extern_0.210&nbsp;=&nbsp;a.208;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_43">43</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;__extern_1.211&nbsp;=&nbsp;b.209;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_44">44</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;__extern_2.212&nbsp;=&nbsp;@add(__extern_0.210,&nbsp;__extern_1.211);</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_45">45</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;r.213&nbsp;=&nbsp;__extern_2.212;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_46">46</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;r.214&nbsp;=&nbsp;r.213;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_47">47</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;return&nbsp;(r.214);</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_48">48</td><td nowrap="nowrap"><span class="diff_sub">}</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_49">49</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from16_50">50</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 19: <code>-ploadconst</code></h2>
+            
+    <table class="diff" id="difflib_chg_to17__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -ploadconst</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to17__0"><a href="#difflib_chg_to17__0">f</a></td><td class="diff_header" id="from17_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to17__0">f</a></td><td class="diff_header" id="to17_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to17__top">t</a></td><td class="diff_header" id="from17_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;remove&nbsp;globals&nbsp;variables&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to17__top">t</a></td><td class="diff_header" id="to17_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;introduce&nbsp;registers&nbsp;for&nbsp;constants&nbsp;appearing&nbsp;in&nbsp;conditions&nbsp;(RISC-V&nbsp;only)&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from17_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to17_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from17_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to17_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from17_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to17_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 20: <code>-plowering</code></h2>
+            
+    <table class="diff" id="difflib_chg_to18__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -plowering</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to18__0"><a href="#difflib_chg_to18__0">f</a></td><td class="diff_header" id="from18_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to18__0">f</a></td><td class="diff_header" id="to18_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to18__1">n</a></td><td class="diff_header" id="from18_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;introduce&nbsp;registers&nbsp;for&nbsp;constants&nbsp;appearing&nbsp;in&nbsp;conditions&nbsp;(RISC-V&nbsp;only)&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to18__1">n</a></td><td class="diff_header" id="to18_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;lowering&nbsp;of&nbsp;instructions&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from18_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to18_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from18_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to18_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from18_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to18_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>        
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to18__1"></td><td class="diff_header" id="from18_12">12</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.212;</td><td class="diff_next"></td><td class="diff_header" id="to18_12">12</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.212;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from18_13">13</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.213;</td><td class="diff_next"></td><td class="diff_header" id="to18_13">13</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.213;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from18_14">14</td><td nowrap="nowrap">&nbsp;&nbsp;</td><td class="diff_next"></td><td class="diff_header" id="to18_14">14</td><td nowrap="nowrap">&nbsp;&nbsp;</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to18__2">n</a></td><td class="diff_header" id="from18_15">15</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;a.207&nbsp;=&nbsp;a.187;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to18__2">n</a></td><td class="diff_header" id="to18_15">15</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;a.207&nbsp;=&nbsp;#MOV_64(a.187);</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from18_16">16</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;b.208&nbsp;=&nbsp;b.188;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header" id="to18_16">16</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;b.208&nbsp;=&nbsp;#MOV_64(b.188);</span></td></tr>
+            <tr><td class="diff_next" id="difflib_chg_to18__2"></td><td class="diff_header" id="from18_17">17</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;__extern_0.209&nbsp;=&nbsp;a.207;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header" id="to18_17">17</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;__extern_0.209&nbsp;=&nbsp;#MOV_64(a.207);</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from18_18">18</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;__extern_1.210&nbsp;=&nbsp;b.208;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header" id="to18_18">18</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;__extern_1.210&nbsp;=&nbsp;#MOV_64(b.208);</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from18_19">19</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_2.211&nbsp;=&nbsp;@add(__extern_0.209,&nbsp;__extern_1.210);</td><td class="diff_next"></td><td class="diff_header" id="to18_19">19</td><td nowrap="nowrap">&nbsp;&nbsp;__extern_2.211&nbsp;=&nbsp;@add(__extern_0.209,&nbsp;__extern_1.210);</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to18__top">t</a></td><td class="diff_header" id="from18_20">20</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;r.212&nbsp;=&nbsp;__extern_2.211;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to18__top">t</a></td><td class="diff_header" id="to18_20">20</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;r.212&nbsp;=&nbsp;#MOV_64(__extern_2.211);</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from18_21">21</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;r.213&nbsp;=&nbsp;r.212;&nbsp;/*&nbsp;u64&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header" id="to18_21">21</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;r.213&nbsp;=&nbsp;#MOV_64(r.212);</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from18_22">22</td><td nowrap="nowrap">&nbsp;&nbsp;return&nbsp;(r.213);</td><td class="diff_next"></td><td class="diff_header" id="to18_22">22</td><td nowrap="nowrap">&nbsp;&nbsp;return&nbsp;(r.213);</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from18_23">23</td><td nowrap="nowrap">}</td><td class="diff_next"></td><td class="diff_header" id="to18_23">23</td><td nowrap="nowrap">}</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from18_24">24</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to18_24">24</td><td nowrap="nowrap"></td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 21: <code>-ppropagate</code></h2>
+            
+    <table class="diff" id="difflib_chg_to19__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -ppropagate</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to19__0"><a href="#difflib_chg_to19__0">f</a></td><td class="diff_header" id="from19_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to19__0">f</a></td><td class="diff_header" id="to19_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to19__top">t</a></td><td class="diff_header" id="from19_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;lowering&nbsp;of&nbsp;instructions&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to19__top">t</a></td><td class="diff_header" id="to19_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;propagate&nbsp;inline&nbsp;variables&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from19_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to19_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from19_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to19_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from19_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to19_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 22: <code>-pslhlowering</code></h2>
+            
+    <table class="diff" id="difflib_chg_to20__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -pslhlowering</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to20__0"><a href="#difflib_chg_to20__0">f</a></td><td class="diff_header" id="from20_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to20__0">f</a></td><td class="diff_header" id="to20_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to20__top">t</a></td><td class="diff_header" id="from20_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;propagate&nbsp;inline&nbsp;variables&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to20__top">t</a></td><td class="diff_header" id="to20_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;lowering&nbsp;of&nbsp;selective&nbsp;load&nbsp;hardening&nbsp;instructions&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from20_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to20_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from20_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to20_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from20_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to20_5">5</td><td nowrap="nowrap">export</td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 23: <code>-ploweraddr</code></h2>
+            
+    <table class="diff" id="difflib_chg_to21__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -ploweraddr</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to21__1"><a href="#difflib_chg_to21__0">f</a></td><td class="diff_header" id="from21_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to21__0">f</a></td><td class="diff_header" id="to21_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to21__1">n</a></td><td class="diff_header" id="from21_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;lowering&nbsp;of&nbsp;selective&nbsp;load&nbsp;hardening&nbsp;instructions&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to21__1">n</a></td><td class="diff_header" id="to21_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;lowering&nbsp;of&nbsp;complex&nbsp;addressing&nbsp;modes&nbsp;(RISC-V&nbsp;only)&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from21_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to21_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to21__top">t</a></td><td class="diff_header" id="from21_4">4</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;</span></td><td class="diff_next"><a href="#difflib_chg_to21__top">t</a></td><td class="diff_header" id="to21_4">4</td><td nowrap="nowrap"><span class="diff_add">global&nbsp;data:</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to21_5">5</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to21_6">6</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;alignment&nbsp;=&nbsp;u128;&nbsp;argument&nbsp;alignment&nbsp;=&nbsp;[8,&nbsp;8];</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to21_7">7</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;stack&nbsp;size&nbsp;=&nbsp;0&nbsp;+&nbsp;8;&nbsp;max&nbsp;stack&nbsp;size&nbsp;=&nbsp;8;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to21_8">8</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;max&nbsp;call&nbsp;depth&nbsp;=&nbsp;1;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to21_9">9</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;saved&nbsp;register&nbsp;=&nbsp;;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to21_10">10</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;saved&nbsp;stack&nbsp;=&nbsp;in&nbsp;stack&nbsp;0;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to21_11">11</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;return_addr&nbsp;=&nbsp;_&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from21_5">5</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to21_12">12</td><td nowrap="nowrap">export</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from21_6">6</td><td nowrap="nowrap">fn&nbsp;main&nbsp;(reg&nbsp;u64&nbsp;a.187,&nbsp;reg&nbsp;u64&nbsp;b.188)&nbsp;-&gt;&nbsp;(reg&nbsp;u64)&nbsp;{</td><td class="diff_next"></td><td class="diff_header" id="to21_13">13</td><td nowrap="nowrap">fn&nbsp;main&nbsp;(reg&nbsp;u64&nbsp;a.187,&nbsp;reg&nbsp;u64&nbsp;b.188)&nbsp;-&gt;&nbsp;(reg&nbsp;u64)&nbsp;{</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from21_7">7</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;a.207;</td><td class="diff_next"></td><td class="diff_header" id="to21_14">14</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;a.207;</td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 24: <code>-prmreturn</code></h2>
+            
+    <table class="diff" id="difflib_chg_to22__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -prmreturn</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to22__0"><a href="#difflib_chg_to22__0">f</a></td><td class="diff_header" id="from22_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to22__0">f</a></td><td class="diff_header" id="to22_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to22__top">t</a></td><td class="diff_header" id="from22_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;lowering&nbsp;of&nbsp;complex&nbsp;addressing&nbsp;modes&nbsp;(RISC-V&nbsp;only)&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to22__top">t</a></td><td class="diff_header" id="to22_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;remove&nbsp;unused&nbsp;returned&nbsp;values&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from22_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to22_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from22_4">4</td><td nowrap="nowrap">global&nbsp;data:</td><td class="diff_next"></td><td class="diff_header" id="to22_4">4</td><td nowrap="nowrap">global&nbsp;data:</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from22_5">5</td><td nowrap="nowrap">&nbsp;&nbsp;&nbsp;</td><td class="diff_next"></td><td class="diff_header" id="to22_5">5</td><td nowrap="nowrap">&nbsp;&nbsp;&nbsp;</td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 25: <code>-prallocd</code></h2>
+            
+    <table class="diff" id="difflib_chg_to23__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -prallocd</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to23__0"><a href="#difflib_chg_to23__0">f</a></td><td class="diff_header" id="from23_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to23__0">f</a></td><td class="diff_header" id="to23_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to23__1">n</a></td><td class="diff_header" id="from23_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;remove&nbsp;unused&nbsp;returned&nbsp;values&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to23__1">n</a></td><td class="diff_header" id="to23_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;dead&nbsp;code&nbsp;after&nbsp;register&nbsp;allocation&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to23_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_4">4</td><td nowrap="nowrap">global&nbsp;data:</td><td class="diff_next"></td><td class="diff_header" id="to23_4">4</td><td nowrap="nowrap">global&nbsp;data:</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_5">5</td><td nowrap="nowrap">&nbsp;&nbsp;&nbsp;</td><td class="diff_next"></td><td class="diff_header" id="to23_5">5</td><td nowrap="nowrap">&nbsp;&nbsp;&nbsp;</td></tr>
+        </tbody>        
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to23__1"></td><td class="diff_header" id="from23_10">10</td><td nowrap="nowrap">&nbsp;&nbsp;&nbsp;saved&nbsp;stack&nbsp;=&nbsp;in&nbsp;stack&nbsp;0;</td><td class="diff_next"></td><td class="diff_header" id="to23_10">10</td><td nowrap="nowrap">&nbsp;&nbsp;&nbsp;saved&nbsp;stack&nbsp;=&nbsp;in&nbsp;stack&nbsp;0;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_11">11</td><td nowrap="nowrap">&nbsp;&nbsp;&nbsp;return_addr&nbsp;=&nbsp;_&nbsp;*/</td><td class="diff_next"></td><td class="diff_header" id="to23_11">11</td><td nowrap="nowrap">&nbsp;&nbsp;&nbsp;return_addr&nbsp;=&nbsp;_&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_12">12</td><td nowrap="nowrap">export</td><td class="diff_next"></td><td class="diff_header" id="to23_12">12</td><td nowrap="nowrap">export</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to23__2">n</a></td><td class="diff_header" id="from23_13">13</td><td nowrap="nowrap">fn&nbsp;main&nbsp;(reg&nbsp;u64&nbsp;<span class="diff_chg">a</span>.<span class="diff_chg">187</span>,&nbsp;reg&nbsp;u64&nbsp;<span class="diff_chg">b</span>.<span class="diff_chg">188</span>)&nbsp;-&gt;&nbsp;(reg&nbsp;u64)&nbsp;{</td><td class="diff_next"><a href="#difflib_chg_to23__2">n</a></td><td class="diff_header" id="to23_13">13</td><td nowrap="nowrap">fn&nbsp;main&nbsp;(reg&nbsp;u64&nbsp;<span class="diff_chg">RDI</span>.<span class="diff_chg">56</span>,&nbsp;reg&nbsp;u64&nbsp;<span class="diff_chg">RSI</span>.<span class="diff_chg">57</span>)&nbsp;-&gt;&nbsp;(reg&nbsp;u64)&nbsp;{</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_14">14</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;a.207;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_15">15</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;b.208;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_16">16</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_0.209;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_17">17</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_1.210;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_18">18</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;__extern_2.211;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next" id="difflib_chg_to23__2"></td><td class="diff_header" id="from23_19">19</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;r.212;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_20">20</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;<span class="diff_chg">r</span>.<span class="diff_chg">21</span>3;</td><td class="diff_next"></td><td class="diff_header" id="to23_14">14</td><td nowrap="nowrap">&nbsp;&nbsp;reg&nbsp;u64&nbsp;<span class="diff_chg">RAX</span>.<span class="diff_chg">6</span>3;</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_21">21</td><td nowrap="nowrap">&nbsp;&nbsp;</td><td class="diff_next"></td><td class="diff_header" id="to23_15">15</td><td nowrap="nowrap">&nbsp;&nbsp;</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to23__top">t</a></td><td class="diff_header" id="from23_22">22</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;a.207&nbsp;=&nbsp;#MOV_64(a.187);</span></td><td class="diff_next"><a href="#difflib_chg_to23__top">t</a></td><td class="diff_header" id="to23_16">16</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;RAX.63&nbsp;=&nbsp;@add(RDI.56,&nbsp;RSI.57);</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_23">23</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;b.208&nbsp;=&nbsp;#MOV_64(b.188);</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_24">24</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;__extern_0.209&nbsp;=&nbsp;#MOV_64(a.207);</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_25">25</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;__extern_1.210&nbsp;=&nbsp;#MOV_64(b.208);</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_26">26</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;__extern_2.211&nbsp;=&nbsp;@add(__extern_0.209,&nbsp;__extern_1.210);</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_27">27</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;r.212&nbsp;=&nbsp;#MOV_64(__extern_2.211);</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_28">28</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;r.213&nbsp;=&nbsp;#MOV_64(r.212);</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_29">29</td><td nowrap="nowrap">&nbsp;&nbsp;return&nbsp;(<span class="diff_chg">r</span>.<span class="diff_chg">21</span>3);</td><td class="diff_next"></td><td class="diff_header" id="to23_17">17</td><td nowrap="nowrap">&nbsp;&nbsp;return&nbsp;(<span class="diff_chg">RAX</span>.<span class="diff_chg">6</span>3);</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_30">30</td><td nowrap="nowrap">}</td><td class="diff_next"></td><td class="diff_header" id="to23_18">18</td><td nowrap="nowrap">}</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_31">31</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to23_19">19</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from23_32">32</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to23_20">20</td><td nowrap="nowrap"></td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 26: <code>-plinear</code></h2>
+            
+    <table class="diff" id="difflib_chg_to24__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -plinear</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to24__1"><a href="#difflib_chg_to24__0">f</a></td><td class="diff_header" id="from24_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to24__0">f</a></td><td class="diff_header" id="to24_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to24__1">n</a></td><td class="diff_header" id="from24_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;dead&nbsp;code&nbsp;after&nbsp;register&nbsp;allocation&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to24__1">n</a></td><td class="diff_header" id="to24_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;linearization&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from24_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to24_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to24__top">t</a></td><td class="diff_header" id="from24_4">4</td><td nowrap="nowrap"><span class="diff_sub">global&nbsp;data:</span></td><td class="diff_next"><a href="#difflib_chg_to24__top">t</a></td><td class="diff_header" id="to24_4">4</td><td nowrap="nowrap"><span class="diff_add">&nbsp;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from24_5">5</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;&nbsp;</span></td><td class="diff_next"></td><td class="diff_header" id="to24_5">5</td><td nowrap="nowrap"><span class="diff_add">&nbsp;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from24_6">6</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;alignment&nbsp;=&nbsp;u128;&nbsp;argument&nbsp;alignment&nbsp;=&nbsp;[8,&nbsp;8];</span></td><td class="diff_next"></td><td class="diff_header" id="to24_6">6</td><td nowrap="nowrap"><span class="diff_add">(*&nbsp;maximal&nbsp;stack&nbsp;usage:&nbsp;8,&nbsp;alignment&nbsp;=&nbsp;u128&nbsp;*)</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from24_7">7</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;&nbsp;stack&nbsp;size&nbsp;=&nbsp;0&nbsp;+&nbsp;8;&nbsp;max&nbsp;stack&nbsp;size&nbsp;=&nbsp;8;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from24_8">8</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;&nbsp;max&nbsp;call&nbsp;depth&nbsp;=&nbsp;1;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from24_9">9</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;&nbsp;saved&nbsp;register&nbsp;=&nbsp;;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from24_10">10</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;&nbsp;saved&nbsp;stack&nbsp;=&nbsp;in&nbsp;stack&nbsp;0;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from24_11">11</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;&nbsp;return_addr&nbsp;=&nbsp;_&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from24_12">12</td><td nowrap="nowrap"><span class="diff_sub">export</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from24_13">13</td><td nowrap="nowrap">fn&nbsp;main&nbsp;(reg&nbsp;u64&nbsp;RDI<span class="diff_sub">.56</span>,&nbsp;reg&nbsp;u64&nbsp;RSI<span class="diff_sub">.57</span>)&nbsp;-&gt;&nbsp;(<span class="diff_sub">reg&nbsp;</span>u64)&nbsp;{</td><td class="diff_next"></td><td class="diff_header" id="to24_7">7</td><td nowrap="nowrap">fn&nbsp;main&nbsp;(reg&nbsp;u64&nbsp;RDI,&nbsp;reg&nbsp;u64&nbsp;RSI)&nbsp;-&gt;&nbsp;(u64)&nbsp;{</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from24_14">14</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;reg&nbsp;u64&nbsp;RAX.63;</span></td><td class="diff_next"></td><td class="diff_header" id="to24_8">8</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;RAX&nbsp;=&nbsp;MOV_64(RSP);</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from24_15">15</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;</span></td><td class="diff_next"></td><td class="diff_header" id="to24_9">9</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;RSP&nbsp;=&nbsp;LEA_64(RSP&nbsp;-64u&nbsp;(64u)&nbsp;8);</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from24_16">16</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;RAX.63&nbsp;=&nbsp;@add(RDI.56,&nbsp;RSI.57);</span></td><td class="diff_next"></td><td class="diff_header" id="to24_10">10</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;OF,&nbsp;CF,&nbsp;SF,&nbsp;PF,&nbsp;ZF,&nbsp;RSP&nbsp;=&nbsp;AND_64(RSP,&nbsp;(64u)&nbsp;-16);</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to24_11">11</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;[#aligned&nbsp;:u64&nbsp;RSP&nbsp;+64u&nbsp;(64u)&nbsp;0]&nbsp;=&nbsp;MOV_64(RAX);</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to24_12">12</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;SysCall&nbsp;@add;</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to24_13">13</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;RSP&nbsp;=&nbsp;MOV_64([#aligned&nbsp;:u64&nbsp;RSP&nbsp;+64u&nbsp;(64u)&nbsp;0])</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from24_17">17</td><td nowrap="nowrap">&nbsp;&nbsp;return&nbsp;<span class="diff_sub">(</span>RAX<span class="diff_sub">.63);</span></td><td class="diff_next"></td><td class="diff_header" id="to24_14">14</td><td nowrap="nowrap">&nbsp;&nbsp;return&nbsp;RAX</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from24_18">18</td><td nowrap="nowrap">}</td><td class="diff_next"></td><td class="diff_header" id="to24_15">15</td><td nowrap="nowrap">}</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from24_19">19</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to24_16">16</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from24_20">20</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to24_17">17</td><td nowrap="nowrap"></td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 27: <code>-pstackzero</code></h2>
+            
+    <table class="diff" id="difflib_chg_to25__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -pstackzero</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to25__0"><a href="#difflib_chg_to25__0">f</a></td><td class="diff_header" id="from25_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to25__0">f</a></td><td class="diff_header" id="to25_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to25__top">t</a></td><td class="diff_header" id="from25_2">2</td><td nowrap="nowrap">/*&nbsp;After&nbsp;<span class="diff_chg">lin</span>e<span class="diff_sub">a</span>rization&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to25__top">t</a></td><td class="diff_header" id="to25_2">2</td><td nowrap="nowrap">/*&nbsp;After&nbsp;<span class="diff_chg">stack&nbsp;z</span>er<span class="diff_add">o</span>ization&nbsp;*/</td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from25_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to25_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from25_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to25_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from25_5">5</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to25_5">5</td><td nowrap="nowrap"></td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 28: <code>-ptunnel</code></h2>
+            
+    <table class="diff" id="difflib_chg_to26__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -ptunnel</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to26__0"><a href="#difflib_chg_to26__0">f</a></td><td class="diff_header" id="from26_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td><td class="diff_next"><a href="#difflib_chg_to26__0">f</a></td><td class="diff_header" id="to26_1">1</td><td nowrap="nowrap">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</td></tr>
+            <tr><td class="diff_next"><a href="#difflib_chg_to26__top">t</a></td><td class="diff_header" id="from26_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;stack&nbsp;zeroization&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to26__top">t</a></td><td class="diff_header" id="to26_2">2</td><td nowrap="nowrap"><span class="diff_add">/*&nbsp;After&nbsp;tunneling&nbsp;*/</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from26_3">3</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to26_3">3</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from26_4">4</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to26_4">4</td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from26_5">5</td><td nowrap="nowrap"></td><td class="diff_next"></td><td class="diff_header" id="to26_5">5</td><td nowrap="nowrap"></td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+        <div class="step-container">
+            <h2>Paso 29: <code>-pasm</code></h2>
+            
+    <table class="diff" id="difflib_chg_to27__top"
+           cellspacing="0" cellpadding="0" rules="groups" >
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <colgroup></colgroup> <colgroup></colgroup> <colgroup></colgroup>
+        <thead><tr><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso previo</th><th class="diff_next"><br /></th><th colspan="2" class="diff_header">Paso: -pasm</th></tr></thead>
+        <tbody>
+            <tr><td class="diff_next" id="difflib_chg_to27__0"><a href="#difflib_chg_to27__top">t</a></td><td class="diff_header" id="from27_1">1</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;--------------------------------------------------------------------&nbsp;*/</span></td><td class="diff_next"><a href="#difflib_chg_to27__top">t</a></td><td class="diff_header" id="to27_1">1</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.att_syntax</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from27_2">2</td><td nowrap="nowrap"><span class="diff_sub">/*&nbsp;After&nbsp;tunneling&nbsp;*/</span></td><td class="diff_next"></td><td class="diff_header" id="to27_2">2</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.text</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from27_3">3</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;</span></td><td class="diff_next"></td><td class="diff_header" id="to27_3">3</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.p2align&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;5</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from27_4">4</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;</span></td><td class="diff_next"></td><td class="diff_header" id="to27_4">4</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.global&nbsp;main</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from27_5">5</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;</span></td><td class="diff_next"></td><td class="diff_header" id="to27_5">5</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.type&nbsp;&nbsp;&nbsp;main,&nbsp;%function</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from27_6">6</td><td nowrap="nowrap"><span class="diff_sub">(*&nbsp;maximal&nbsp;stack&nbsp;usage:&nbsp;8,&nbsp;alignment&nbsp;=&nbsp;u128&nbsp;*)</span></td><td class="diff_next"></td><td class="diff_header" id="to27_6">6</td><td nowrap="nowrap"><span class="diff_add">main:</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from27_7">7</td><td nowrap="nowrap"><span class="diff_sub">fn&nbsp;main&nbsp;(reg&nbsp;u64&nbsp;RDI,&nbsp;reg&nbsp;u64&nbsp;RSI)&nbsp;-&gt;&nbsp;(u64)&nbsp;{</span></td><td class="diff_next"></td><td class="diff_header" id="to27_7">7</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;movq&nbsp;&nbsp;&nbsp;&nbsp;%rsp,&nbsp;%rax</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from27_8">8</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;RAX&nbsp;=&nbsp;MOV_64(RSP);</span></td><td class="diff_next"></td><td class="diff_header" id="to27_8">8</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;leaq&nbsp;&nbsp;&nbsp;&nbsp;-8(%rsp),&nbsp;%rsp</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from27_9">9</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;RSP&nbsp;=&nbsp;LEA_64(RSP&nbsp;-64u&nbsp;(64u)&nbsp;8);</span></td><td class="diff_next"></td><td class="diff_header" id="to27_9">9</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;andq&nbsp;&nbsp;&nbsp;&nbsp;$-16,&nbsp;%rsp</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from27_10">10</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;OF,&nbsp;CF,&nbsp;SF,&nbsp;PF,&nbsp;ZF,&nbsp;RSP&nbsp;=&nbsp;AND_64(RSP,&nbsp;(64u)&nbsp;-16);</span></td><td class="diff_next"></td><td class="diff_header" id="to27_10">10</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;movq&nbsp;&nbsp;&nbsp;&nbsp;%rax,&nbsp;(%rsp)</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from27_11">11</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;[#aligned&nbsp;:u64&nbsp;RSP&nbsp;+64u&nbsp;(64u)&nbsp;0]&nbsp;=&nbsp;MOV_64(RAX);</span></td><td class="diff_next"></td><td class="diff_header" id="to27_11">11</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;call&nbsp;&nbsp;&nbsp;&nbsp;add</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from27_12">12</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;SysCall&nbsp;@add;</span></td><td class="diff_next"></td><td class="diff_header" id="to27_12">12</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;movq&nbsp;&nbsp;&nbsp;&nbsp;(%rsp),&nbsp;%rsp</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from27_13">13</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;RSP&nbsp;=&nbsp;MOV_64([#aligned&nbsp;:u64&nbsp;RSP&nbsp;+64u&nbsp;(64u)&nbsp;0])</span></td><td class="diff_next"></td><td class="diff_header" id="to27_13">13</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ret</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from27_14">14</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;&nbsp;return&nbsp;RAX</span></td><td class="diff_next"></td><td class="diff_header" id="to27_14">14</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.ident&nbsp;&nbsp;"Jasmin&nbsp;Compiler&nbsp;@VERSION@"</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from27_15">15</td><td nowrap="nowrap"><span class="diff_sub">}</span></td><td class="diff_next"></td><td class="diff_header" id="to27_15">15</td><td nowrap="nowrap"><span class="diff_add">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.section&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;".note.GNU-stack",&nbsp;"",&nbsp;%progbits</span></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from27_16">16</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+            <tr><td class="diff_next"></td><td class="diff_header" id="from27_17">17</td><td nowrap="nowrap"><span class="diff_sub">&nbsp;</span></td><td class="diff_next"></td><td class="diff_header"></td><td nowrap="nowrap"></td></tr>
+        </tbody>
+    </table>
+        </div>
+        
+</body>
+</html>
