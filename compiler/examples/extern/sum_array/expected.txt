@@ -1,0 +1,5 @@
+USED IN JASMIN: sum_array([ 1 2 3 4 5 6 7 8 9 10 11 12 ]) = 78
+RESULT        : run_sum_array(1) = 78 
+
+USED IN JASMIN: sum_array([ 100 101 102 103 104 105 106 107 108 109 110 111 ]) = 1266
+RESULT        : run_sum_array(100) = 1266 

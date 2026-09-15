@@ -1,0 +1,17 @@
+param int LEN = 12;
+
+extern fn sum_array(u64[LEN] a, u64 len) -> u64;
+
+export fn run_sum_array(reg u64 seed) -> reg u64 {
+  stack u64[LEN] a;
+  reg u64 r;
+  inline int k;
+
+  // a[k] = seed + k
+  for k = 0 to LEN {
+    a[k] = seed + k;
+  }
+
+  r = @sum_array(a, LEN);
+  return r;
+}
