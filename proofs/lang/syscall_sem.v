@@ -69,6 +69,45 @@ Proof.
   - discriminate.
 Qed.
 
+(* -------------------------------------------------------------------- *)
+(* Conversion de una lista de valores (runtime) a una tupla tipada
+   [sem_tuple ts].  Se usa para darle forma a lo que devuelve el oraculo
+   [extern_call]: los tipos los fija la ABI ([syscall_sig_s]), no el
+   oraculo, asi que esta conversion es la que valida el resultado.
+   Si la cantidad de valores no coincide con la de tipos, o algun valor
+   no tiene el tipo esperado, la conversion falla con [ErrType]. *)
+Fixpoint vals_to_tuple (ts : seq ctype) (vs : values) : exec (sem_tuple ts) :=
+  match ts as ts' return values -> exec (sem_tuple ts') with
+  | [::] => fun vs => if vs is [::] then ok tt else type_error
+  | t :: ts' => fun vs =>
+      if vs is v :: vs'
+      then Let x := of_val t v in
+      Let xs := vals_to_tuple ts' vs' in
+      (* [of_val] da un [sem_t t]; la tupla pide [sem_ot t], y [sem_prod_id]
+         es exactamente el pasaje (mete un [Some] solo para [cbool]). *)
+      ok (add_tuple (sem_prod_id x) xs)
+      else type_error
+  end vs.
+
+(* PENDIENTE: lemma de afinamiento para [vals_to_tuple]
+   (si [values_uincl vs vs'] y la conversion de [vs] da [v], entonces la de
+   [vs'] da un [v'] afinado).  No es necesaria todavia para la semantica,
+   pero hara falta cuando [extern_call] tenga que respetar [values_uincl];
+   [val_uincl] sobre tuplas no se descompone directo con [add_tuple], asi
+   que hay que pasar por [list_ltuple] (values.v:722). *)
+
+(* -------------------------------------------------------------------- *)
+(* Recolecta los argumentos currificados de un [sem_prod] en una lista de
+   [values], para poder pasarselos enteros a [extern_call].
+   Cada argumento se convierte a [value] con [to_val] (values.v).
+   Es el analogo heterogeneo de [curry] (sem_type.v). *)
+Fixpoint collect_args (ts : seq ctype) {A : Type} :
+  (values -> A) -> sem_prod ts A :=
+  match ts as ts' return ((values -> A) -> sem_prod ts' A) with
+  | [::] => fun f => f [::]
+  | t :: ts' => fun f v => collect_args ts' (fun vs => f (to_val v :: vs))
+  end.
+
 End SourceSysCall.
 
 Section Section.
@@ -97,12 +136,12 @@ Definition sem_syscall (o:syscall_t) :
     syscall_state_t -> mem -> sem_prod (map eval_atype (syscall_sig_s o').(scs_tin)) (exec (syscall_state_t * mem * sem_tuple (map eval_atype (syscall_sig_s o').(scs_tout))))
   with
   | RandomBytes _ _ => exec_getrandom_s_core
-  | ExternFun _ args _ => fun _ _ =>
-      (fix loop (ts : seq ctype) : sem_prod ts (exec _) :=
-         match ts with
-         | [::] => type_error
-         | _ :: ts' => fun _ => loop ts'
-         end) (map eval_atype args)
+  | ExternFun name args rets =>
+      fun scs m => collect_args (map eval_atype (map atype_to_reg args))
+        (fun vargs =>
+           let sd := extern_call scs name vargs in
+           Let t := vals_to_tuple (map eval_atype (map atype_to_reg rets)) sd.2 in
+           ok (sd.1, m, t))
   end.
 
 Definition exec_syscall_s (scs : syscall_state_t) (m : mem) (o:syscall_t) vs : exec (syscall_state_t * mem * values) :=
@@ -110,8 +149,16 @@ Definition exec_syscall_s (scs : syscall_state_t) (m : mem) (o:syscall_t) vs : e
   Let: (scs', m', t) := app_sopn _ (semi scs m) vs in
   ok (scs', m', list_ltuple t).
 
+(* Todo argumento de un syscall, despues de la traduccion de la ABI, es un
+   escalar (un registro): nunca un array. *)
+Lemma atype_to_reg_noarr t : is_not_carr (eval_atype (atype_to_reg t)).
+Proof. by case: t => //= ws n. Qed.
 Lemma syscall_sig_s_noarr o : all is_not_carr (map eval_atype (syscall_sig_s o).(scs_tin)).
-Proof. case: o => [ _ _ | s tin tout ] //=. admit. Admitted. (* FIXME: Se uso un admit *)
+Proof.
+  case: o => [ _ _ | s tin tout ] //=.
+  elim: tin => [|t tin IH] //=.
+  by rewrite atype_to_reg_noarr IH.
+Qed.
 
 Lemma exec_syscallPs_eq scs m o vargs vargs' rscs rm vres :
   exec_syscall_s scs m o vargs = ok (rscs, rm, vres) →
@@ -140,9 +187,16 @@ Proof.
   - move=> p len [[scs' rm] t] /= hex; split.
     + by apply: exec_getrandom_s_core_stable hex.
     by apply: exec_getrandom_s_core_validw hex.
-  - elim: (map eval_atype tin) => //= x l IH.
-      move=> v. exact: IH.
-Qed.
+  (* ExternFun: el oraculo no toca la memoria, asi que m' es m.
+     FIXME (admit temporal): la prueba estructural no cierra porque
+     [collect_args] captura cada argumento DENTRO del closure, y como los
+     argumentos tienen tipos distintos (uno por ctype), el cuerpo del [IH]
+     queda con [vargs] mientras la meta tiene [to_val v :: vs]: la induccion
+     no unifica.  Arreglo previsto (ver notas): hacer que el oraculo reciba
+     la lista [values] directamente desde [exec_syscall_s], donde ya existe,
+     en vez de reconstruirla con [collect_args]. *)
+  - admit.
+Admitted.
 
 Lemma exec_syscallSs scs m o vargs rscs rm vres :
   exec_syscall_s scs m o vargs = ok (rscs, rm, vres) →
