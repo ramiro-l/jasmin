@@ -166,6 +166,17 @@ let main () =
       | Some strategy -> AutoSpill.doit strategy prog
     in
 
+    (* Los argumentos y los resultados de las llamadas a funciones externas se
+       pasan a variables frescas y de vida corta.  Esto tiene que hacerse antes
+       de entrar al compilador de Coq: éste verifica que la asignación de
+       registros sea sólo un renombrado de variables (ver [check_sprog] y
+       [allocation.ml]), así que las copias que pide la ABI no se pueden
+       introducir ahí. *)
+    let prog =
+      let (gd, funcs) = prog in
+      (gd, List.map Insert_extern_call_copies.doit funcs)
+    in
+
     (* Now call the coq compiler *)
     let cprog = Conv.cuprog_of_prog prog in
 
