@@ -4,12 +4,14 @@ extern fn sum_array(u64[LEN] a, u64 len) -> u64;
 
 export fn run_sum_array(reg u64 seed) -> reg u64 {
   stack u64[LEN] a;
-  reg u64 r;
+  reg u64 r, v;
   inline int k;
 
-  // a[k] = seed + k
+  // a[k] = seed + k, con un contador incremental (v += 1 es in-place)
+  v = seed;
   for k = 0 to LEN {
-    a[k] = seed + k;
+    a[k] = v;
+    v += 1;
   }
 
   r = @sum_array(a, LEN);

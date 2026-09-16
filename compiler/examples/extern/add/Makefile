@@ -22,7 +22,7 @@ run: all
 
 check: all
 	./$(BIN) > $(OUT_TMP)
-	diff -u $(EXPECTED) $(OUT_TMP)
+	diff -u $(EXPECTED) $(OUT_TMP) && rm $(OUT_TMP)
 
 clean:
 	rm -rf build $(BIN)
