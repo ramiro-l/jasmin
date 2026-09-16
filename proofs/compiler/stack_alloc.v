@@ -1716,18 +1716,52 @@ Definition mk_extern_copy ii (dx:lval) (e:pexpr) : cexec instr :=
    recibiria dos veces el ultimo valor.  Por eso [ctr] se incrementa con
    [Uint63.succ] por cada variable creada (mismo idioma que
    [makeReferenceArguments.make_prologue]). *)
+(* Un argumento ESCALAR: se copia a una variable fresca [t] y la llamada usa
+   [t].  (Es el caso que ya funcionaba.) *)
+Definition alloc_extern_arg_scalar ii ctr (e:pexpr) (ty:atype) :
+    cexec (Uint63.int * cmd * pexpr) :=
+  let x := {| v_var := {| vtype := ty;
+                          vname := fresh_var_ident (Reg (Normal, Direct)) ctr
+                                     "__extern_arg__"%string ty |};
+              v_info := dummy_var_info |} in
+  Let ci := mk_extern_copy ii (Lvar x) e in
+  ok (Uint63.succ ctr, [:: ci], Plvar x).
+
+(* Un argumento de una llamada externa.
+
+   CASO ARRAY -- NO SE COPIA, y esto es OBLIGATORIO, no una optimizacion:
+   [makeReferenceArguments] (que corre ANTES que este pase) ya nos dejo un
+   reg ptr con el puntero al array, asi que aqui solo hay que pasar ESE reg ptr
+   ([Plvar p]).  No se puede pasar la variable tal cual: [kind_of_type]
+   (regalloc.ml) clasifica las variables mirando su TIPO y solo acepta
+   [Bty (U sz)] / [Bty Bool], asi que una variable de tipo array no tiene banco
+   de registros ("no register bank for type u64[N]") ni aunque su kind sea
+   puntero.  Ademas el fallo no ocurriria en el regalloc final sino antes, en
+   el regalloc que el analisis de memoria (stackAlloc.ml) ejecuta para
+   construir el oraculo.
+
+   Es el mismo tratamiento que [alloc_call_arg_aux] da a los argumentos array de
+   un [Ccall] y el que [alloc_syscall] da a [RandomBytes] (ambos usan
+   [get_regptr]). *)
+Definition alloc_extern_arg ii ctr (e:pexpr) (ty:atype) :
+    cexec (Uint63.int * cmd * pexpr) :=
+  match e with
+  | Pvar x =>
+    if is_aarr (vtype x.(gv)) then
+      Let p := get_regptr x.(gv) in
+      ok (ctr, [::], Plvar p)
+    else alloc_extern_arg_scalar ii ctr e ty
+  | _ => alloc_extern_arg_scalar ii ctr e ty
+  end.
+
 Fixpoint alloc_extern_args ii ctr es tins :
   cexec (Uint63.int * cmd * seq pexpr) :=
   match es, tins with
   | [::], [::] => ok (ctr, [::], [::])
   | e :: es, ty :: tins =>
-    let x := {| v_var := {| vtype := ty;
-                            vname := fresh_var_ident (Reg (Normal, Direct)) ctr
-                                       "__extern_arg__"%string ty |};
-                v_info := dummy_var_info |} in
-    Let ci := mk_extern_copy ii (Lvar x) e in
-    Let: (ctr, cis, es') := alloc_extern_args ii (Uint63.succ ctr) es tins in
-    ok (ctr, ci :: cis, Plvar x :: es')
+    Let: (ctr, ci, e') := alloc_extern_arg ii ctr e ty in
+    Let: (ctr, cis, es') := alloc_extern_args ii ctr es tins in
+    ok (ctr, ci ++ cis, e' :: es')
   | _, _ => Error (stk_ierror_no_var "extern call: bad number of arguments")
   end.
 
