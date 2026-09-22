@@ -1,0 +1,20 @@
+extern fn stack_probe(u64 x) -> u64;
+
+/*
+  Prueba de la convencion de PILA al llamar a una funcion externa.
+
+  El ABI SysV x86-64 exige que %rsp este alineado a 16 bytes EN EL PUNTO DEL
+  `call`. Jasmin ajusta el stack en el prologo (`andq $-16, %rsp`), pero si
+  esa alineacion se perdiera, la funcion C de abajo (que usa movimientos SSE
+  ALINEADOS sobre su marco) recibiria SIGSEGV en vez de devolver un valor.
+
+  Ademas %rsp es callee-saved: la funcion externa debe restaurarlo. Ese lado
+  lo garantiza GCC; aca lo que se vigila es el lado de Jasmin (que alinea y
+  que no destruye el marco al volver).
+*/
+export fn run(reg u64 seed) -> reg u64 {
+  reg u64 t, r;
+  t = seed;
+  r = @stack_probe(t);
+  return r;
+}

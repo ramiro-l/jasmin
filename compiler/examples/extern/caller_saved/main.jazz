@@ -1,0 +1,23 @@
+extern fn mix_registers();
+
+export fn probe() -> reg u64 {
+  reg u64 a, b, c, d, e, f, result;
+
+  a = 1;
+  b = 2;
+  c = 3;
+  d = 4;
+  e = 5;
+  f = 6;
+
+  @mix_registers();
+
+  result = a;
+  result += b;
+  result += c;
+  result += d;
+  result += e;
+  result += f;
+  
+  return result;
+}

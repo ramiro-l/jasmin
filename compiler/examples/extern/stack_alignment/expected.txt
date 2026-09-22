@@ -1,0 +1,5 @@
+USED IN JASMIN: stack_probe(5)
+RESULT        : run(5) = 11
+
+USED IN JASMIN: stack_probe(100)
+RESULT        : run(100) = 201
