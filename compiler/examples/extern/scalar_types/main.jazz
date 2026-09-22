@@ -1,0 +1,86 @@
+extern fn add_u8(u8 x, u8 y) -> u8;
+extern fn add_u16(u16 x, u16 y) -> u16;
+extern fn add_u32(u32 x, u32 y) -> u32;
+extern fn add_u64(u64 x, u64 y) -> u64;
+
+export fn probe_u8(reg u8 a, reg u8 b) -> reg u8 {
+  reg u8 r;
+  r = @add_u8(a, b);
+  return r;
+}
+
+export fn probe_u16(reg u16 a, reg u16 b) -> reg u16 {
+  reg u16 r;
+  r = @add_u16(a, b);
+  return r;
+}
+
+export fn probe_u32(reg u32 a, reg u32 b) -> reg u32 {
+  reg u32 r;
+  r = @add_u32(a, b);
+  return r;
+}
+
+export fn probe_u64(reg u64 a, reg u64 b) -> reg u64 {
+  reg u64 r;
+  r = @add_u64(a, b);
+  return r;
+}
+
+extern fn add_ui8(ui8 x, ui8 y) -> ui8;
+extern fn add_ui16(ui16 x, ui16 y) -> ui16;
+extern fn add_ui32(ui32 x, ui32 y) -> ui32;
+extern fn add_ui64(ui64 x, ui64 y) -> ui64;
+
+export fn probe_ui8(reg ui8 a, reg ui8 b) -> reg ui8 {
+  reg ui8 r;
+  r = @add_ui8(a, b);
+  return r;
+}
+
+export fn probe_ui16(reg ui16 a, reg ui16 b) -> reg ui16 {
+  reg ui16 r;
+  r = @add_ui16(a, b);
+  return r;
+}
+
+export fn probe_ui32(reg ui32 a, reg ui32 b) -> reg ui32 {
+  reg ui32 r;
+  r = @add_ui32(a, b);
+  return r;
+}
+
+export fn probe_ui64(reg ui64 a, reg ui64 b) -> reg ui64 {
+  reg ui64 r;
+  r = @add_ui64(a, b);
+  return r;
+}
+
+extern fn add_si8(si8 x, si8 y) -> si8;
+extern fn add_si16(si16 x, si16 y) -> si16;
+extern fn add_si32(si32 x, si32 y) -> si32;
+extern fn add_si64(si64 x, si64 y) -> si64;
+
+export fn probe_si8(reg si8 a, reg si8 b) -> reg si8 {
+  reg si8 r;
+  r = @add_si8(a, b);
+  return r;
+}
+
+export fn probe_si16(reg si16 a, reg si16 b) -> reg si16 {
+  reg si16 r;
+  r = @add_si16(a, b);
+  return r;
+}
+
+export fn probe_si32(reg si32 a, reg si32 b) -> reg si32 {
+  reg si32 r;
+  r = @add_si32(a, b);
+  return r;
+}
+
+export fn probe_si64(reg si64 a, reg si64 b) -> reg si64 {
+  reg si64 r;
+  r = @add_si64(a, b);
+  return r;
+}

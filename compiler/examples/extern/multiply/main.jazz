@@ -1,11 +1,32 @@
 extern fn add(u64 x, u64 y) -> u64;
 
 export fn run_multiply(reg u64 a, reg u64 b) -> reg u64 {
-  reg u64 r;
-  r = 0;
+  reg u64 acc, ret;
+  acc = 0;
   while (a > 0) {
-    r = @add(r, b);
+    reg u64 tmp = b;
+    ret = @add(acc, tmp);
+    acc = ret;
     a -= 1;
   }
-  return r;
+  return acc;
 }
+
+/*
+  Una alternativa más eficiente.
+  "Se evita el ultimo movimiento porque `acc` ya esta en el registro de retorno"
+*/
+
+/*
+export fn run_multiply(reg u64 a, reg u64 b) -> reg u64 {
+  reg u64 acc, tmp_acc, tmp_b;
+  acc = 0;
+  while (a > 0) {
+    tmp_acc = acc;
+    tmp_b = b;
+    acc = @add(tmp_acc, tmp_b);
+    a -= 1;
+  }
+  return acc;
+}
+*/
