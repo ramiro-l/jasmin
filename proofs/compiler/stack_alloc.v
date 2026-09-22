@@ -1648,157 +1648,15 @@ Definition alloc_call (sao_caller:stk_alloc_oracle_t) rmap rs fn es :=
      xlen := len;
      Csyscall [::xp] (getrandom len) [::p, xlen]
 *)
-(* Materializacion de los operandos de una llamada a funcion externa.
 
-   La ABI ([syscall_sig_s]) dice que los argumentos viajan en los registros de
-   argumentos y los resultados en los de retorno.  Pero este pase solo puede
-   RENOMBRAR variables, y los registros de la ABI son volatiles: si un
-   argumento sigue vivo despues de la llamada, o si una misma variable es
-   argumento y resultado, no hay renombrado posible que la deje donde la ABI
-   la necesita.
-
-   Solucion (la misma que usa [RandomBytes]): cada argumento y cada resultado
-   recibe una variable fresca de vida corta, y se agregan las copias explicitas
-
-     t_1 = e_1; ...; t_n = e_n;
-     u_1,...,u_m = @f(t_1,...,t_n);
-     l_1 = u_1; ...; l_m = u_m;
-
-   Asi lo unico que la ABI restringe son temporales que mueren en la llamada.
-
-   Antes stack_alloc:                 Despues:
-     Csyscall [::r] (ExternFun)         t_1 := e_1;
-       [::e_1; e_2]                     t_2 := e_2;
-                                        u_1 := @f(t_1, t_2);
-                                        r := u_1
-*)
-
-(* Variable fresca en un registro directo: la usan las copias de la ABI de
-   llamadas externas y el largo de [RandomBytes]. *)
-Definition fresh_reg := fresh_var_ident (Reg (Normal, Direct)) 0.
-
-(* Copia [dx = e] como INSTRUCCION DE LA ARQUITECTURA.
-
-   OJO, ESTO ES CLAVE: no se puede usar [Cassgn] aqui.  Este pase corre DESPUES
-   de [lower_prog], que es el que convierte los [Cassgn] en instrucciones reales
-   ([Copn] con el op de la arquitectura).  Un [Cassgn] que sobreviva hasta la
-   linearizacion la hace fallar con "The following assignment remains".
-   Por eso el movimiento se construye con [sap_mov_ofs] (el mismo mecanismo que
-   usa [get_addr] para las direcciones), que en cada arquitectura produce un MOV
-   concreto: x86 -> [mov_ws Uptr], arm -> [ARM_op MOV], etc.
-
-   NOTA/limitacion: [sap_mov_ofs]/[sap_immediate] construyen movimientos del
-   tamano de [Uptr] (es el supuesto que ya tiene [sap_immediate] con [__len__]).
-   Para un argumento de tipo mas chico que un puntero (p.ej. u32 en arm-m4) esto
-   moveria de mas; hoy no es un problema en x86-64 (Uptr = U64), pero hay que
-   resolverlo antes de dar soporte multi-arquitectura a las llamadas externas. *)
-Definition mk_extern_copy ii (dx:lval) (e:pexpr) : cexec instr :=
-  (* El offset debe construirse con [eword_of_int Uptr 0] y NO con [Pconst 0]:
-     [is_zero] (expr.v) reconoce un cero solo si viene anotado con su tamano
-     ([Papp1 (Oword_of_int sz) (Pconst 0)]).  Con un [Pconst 0] crudo,
-     [x86_mov_ofs] cae en la rama [lea_ptr] y emite un LEA en vez de un MOV
-     (que ademas asmgen no sabe ensamblar cuando la base es RBP). *)
-  match sap_mov_ofs saparams dx AT_keep MK_MOV e (eword_of_int Uptr 0) with
-  | Some ir => ok (MkI ii ir)
-  | None =>
-    Error (stk_ierror_no_var "extern call: cannot materialize an operand")
-  end.
-
-(* Copias de los argumentos de una llamada externa.
-
-   Para cada argumento se crea una variable fresca [t_i] y la copia [t_i = e_i];
-   la llamada usa despues las [t_i].
-
-   OJO CON EL CONTADOR [ctr]: [fresh_var_ident] MEMOIZA por
-   (kind, num, nombre, tipo) -- ver [Conv.fresh_var_ident] en OCaml.  Si se
-   pasara siempre el mismo [num], dos argumentos del MISMO tipo colapsarian en
-   la MISMA variable, y la segunda copia pisaria a la primera: la llamada
-   recibiria dos veces el ultimo valor.  Por eso [ctr] se incrementa con
-   [Uint63.succ] por cada variable creada (mismo idioma que
-   [makeReferenceArguments.make_prologue]). *)
-(* Un argumento ESCALAR: se copia a una variable fresca [t] y la llamada usa
-   [t].  (Es el caso que ya funcionaba.) *)
-Definition alloc_extern_arg_scalar ii ctr (e:pexpr) (ty:atype) :
-    cexec (Uint63.int * cmd * pexpr) :=
-  let x := {| v_var := {| vtype := ty;
-                          vname := fresh_var_ident (Reg (Normal, Direct)) ctr
-                                     "__extern_arg__"%string ty |};
-              v_info := dummy_var_info |} in
-  Let ci := mk_extern_copy ii (Lvar x) e in
-  ok (Uint63.succ ctr, [:: ci], Plvar x).
-
-(* Un argumento de una llamada externa.
-
-   CASO ARRAY -- NO SE COPIA, y esto es OBLIGATORIO, no una optimizacion:
-   [makeReferenceArguments] (que corre ANTES que este pase) ya nos dejo un
-   reg ptr con el puntero al array, asi que aqui solo hay que pasar ESE reg ptr
-   ([Plvar p]).  No se puede pasar la variable tal cual: [kind_of_type]
-   (regalloc.ml) clasifica las variables mirando su TIPO y solo acepta
-   [Bty (U sz)] / [Bty Bool], asi que una variable de tipo array no tiene banco
-   de registros ("no register bank for type u64[N]") ni aunque su kind sea
-   puntero.  Ademas el fallo no ocurriria en el regalloc final sino antes, en
-   el regalloc que el analisis de memoria (stackAlloc.ml) ejecuta para
-   construir el oraculo.
-
-   Es el mismo tratamiento que [alloc_call_arg_aux] da a los argumentos array de
-   un [Ccall] y el que [alloc_syscall] da a [RandomBytes] (ambos usan
-   [get_regptr]). *)
-Definition alloc_extern_arg ii ctr (e:pexpr) (ty:atype) :
-    cexec (Uint63.int * cmd * pexpr) :=
+Definition alloc_extern_arg (e:pexpr) : cexec pexpr :=
   match e with
   | Pvar x =>
     if is_aarr (vtype x.(gv)) then
       Let p := get_regptr x.(gv) in
-      ok (ctr, [::], Plvar p)
-    else alloc_extern_arg_scalar ii ctr e ty
-  | _ => alloc_extern_arg_scalar ii ctr e ty
-  end.
-
-Fixpoint alloc_extern_args ii ctr es tins :
-  cexec (Uint63.int * cmd * seq pexpr) :=
-  match es, tins with
-  | [::], [::] => ok (ctr, [::], [::])
-  | e :: es, ty :: tins =>
-    Let: (ctr, ci, e') := alloc_extern_arg ii ctr e ty in
-    Let: (ctr, cis, es') := alloc_extern_args ii ctr es tins in
-    ok (ctr, ci ++ cis, e' :: es')
-  | _, _ => Error (stk_ierror_no_var "extern call: bad number of arguments")
-  end.
-
-(* Resultados de una llamada externa.
-
-   Solo hace falta una variable fresca cuando el destino NO es una variable:
-   la ABI exige que el destino sea una variable en un registro de retorno
-   ([merge_varmaps.check]), asi que un destino en memoria (Lmem/Laset/Lasub)
-   necesita un temporal y un store posterior.
-
-   Si el destino es una [Lvar] se pasa TAL CUAL.  La ABI la fija al registro de
-   retorno y eso es correcto porque la variable no se lee durante la llamada:
-   todos los argumentos se copiaron antes a temporales frescos.  Es lo mismo que
-   hace [alloc_lval_call] con los resultados escalares de un [Ccall].
-
-   Meter un temporal aqui era contraproducente: si el regalloc terminaba
-   asignando el temporal y el destino al MISMO registro de retorno, la copia
-   quedaba como [RAX = RAX] y la linearizacion fallaba. *)
-Fixpoint alloc_extern_res ii ctr rs touts :
-  cexec (Uint63.int * cmd * seq lval) :=
-  match rs, touts with
-  | [::], [::] => ok (ctr, [::], [::])
-  | r :: rs, ty :: touts =>
-    match r with
-    | Lvar _ | Lnone _ _ =>
-      Let: (ctr, cis, rs') := alloc_extern_res ii ctr rs touts in
-      ok (ctr, cis, r :: rs')
-    | _ =>
-      let x := {| v_var := {| vtype := ty;
-                              vname := fresh_var_ident (Reg (Normal, Direct)) ctr
-                                         "__extern_res__"%string ty |};
-                  v_info := dummy_var_info |} in
-      Let ci := mk_extern_copy ii r (Plvar x) in
-      Let: (ctr, cis, rs') := alloc_extern_res ii (Uint63.succ ctr) rs touts in
-      ok (ctr, ci :: cis, Lvar x :: rs')
-    end
-  | _, _ => Error (stk_ierror_no_var "extern call: bad number of results")
+      ok (Plvar p)
+    else ok e
+  | _ => ok e
   end.
 
 Definition alloc_syscall ii rmap rs o es :=
@@ -1828,17 +1686,9 @@ Definition alloc_syscall ii rmap rs o es :=
     | _, _ =>
       Error (stk_ierror_no_var "randombytes: invalid args or result")
     end
-  | ExternFun _ args rets =>
-    let tins := map atype_to_reg args in
-    let touts := map atype_to_reg rets in
-    (* El contador arranca en 1 para no chocar con el 0 que usa [fresh_reg]
-       para el [__len__] de RandomBytes. *)
-    Let: (_, args_i, args_fresh) := alloc_extern_args ii 1 es tins in
-    Let: (_, ret_i, rs_fresh) := alloc_extern_res ii 1 rs touts in
-    ok (rmap,
-        args_i
-        ++ [:: MkI ii (Csyscall rs_fresh o args_fresh)]
-        ++ ret_i)
+  | ExternFun _ _ _ =>
+        Let es := mapM alloc_extern_arg es in
+        ok (rmap, [:: MkI ii (Csyscall rs o es)])
   end.
 
 Definition is_swap_array o :=
@@ -2165,6 +2015,8 @@ Definition init_param (mglob stack : Mvar.t (Z * wsize)) accu pi (x:var_i) :=
 Definition init_params mglob stack disj lmap rmap sao_params params :=
   fmapM2 (stk_ierror_no_var "invalid function info")
     (init_param mglob stack) (disj, lmap, rmap) sao_params params.
+
+Definition fresh_reg := fresh_var_ident (Reg (Normal, Direct)) 0.
 
 Definition alloc_fd_aux P p_extra mglob (local_alloc: funname -> stk_alloc_oracle_t) sao fd : cexec _ufundef :=
   let vrip := {| vtype := aword Uptr; vname := p_extra.(sp_rip) |} in
