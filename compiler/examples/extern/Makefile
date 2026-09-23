@@ -1,0 +1,46 @@
+DIRS := $(patsubst %/Makefile,%,$(wildcard */Makefile))
+
+.PHONY: global all check clean
+
+global: all check
+
+all:
+	@total=0; ok=0; fail=0; \
+	echo ""; \
+	for d in $(DIRS); do \
+	  total=$$((total + 1)); \
+	  output=$$( $(MAKE) -s -C $$d all 2>&1 ); \
+	  if [ $$? -eq 0 ]; then \
+	    ok=$$((ok + 1)); \
+	    printf '  [ COMPILE OK ]    %s\n' "$$d"; \
+	  else \
+	    fail=$$((fail + 1)); \
+	    printf '  [ COMPILE FAIL ]  %s\n' "$$d"; \
+	    printf '%s\n' "$$output" | sed 's/^/            /'; \
+	  fi; \
+	done; \
+	echo ""; \
+	printf '  >  TOTAL=%s  OK=%s  FAIL=%s\n' "$$total" "$$ok" "$$fail"; \
+	echo ""
+
+check:
+	@total=0; ok=0; fail=0; \
+	echo ""; \
+	for d in $(DIRS); do \
+	  total=$$((total + 1)); \
+	  output=$$( $(MAKE) -s -C $$d check 2>&1 ); \
+	  if [ $$? -eq 0 ] && [ -z "$$output" ]; then \
+	    ok=$$((ok + 1)); \
+	    printf '  [ CHECK OK ]      %s\n' "$$d"; \
+	  else \
+	    fail=$$((fail + 1)); \
+	    printf '  [ CHECK FAIL ]    %s\n' "$$d"; \
+	    printf '%s\n' "$$output" | sed 's/^/            /'; \
+	  fi; \
+	done; \
+	echo ""; \
+	printf '  >  TOTAL=%s  OK=%s  FAIL=%s\n' "$$total" "$$ok" "$$fail"; \
+	echo ""
+
+clean:
+	@for d in $(DIRS); do $(MAKE) -s -C $$d clean; done
