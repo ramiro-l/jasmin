@@ -1,0 +1,23 @@
+extern fn add_u64(u64 x, u64 y) -> u64;
+
+export fn probe_u64(reg u64 a, reg u64 b) -> reg u64 {
+  reg u64 r;
+  r = @add_u64(a, b);
+  return r;
+}
+
+extern fn add_ui64(ui64 x, ui64 y) -> ui64;
+
+export fn probe_ui64(reg ui64 a, reg ui64 b) -> reg ui64 {
+  reg ui64 r;
+  r = @add_ui64(a, b);
+  return r;
+}
+
+extern fn add_si64(si64 x, si64 y) -> si64;
+
+export fn probe_si64(reg si64 a, reg si64 b) -> reg si64 {
+  reg si64 r;
+  r = @add_si64(a, b);
+  return r;
+}

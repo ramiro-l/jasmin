@@ -127,8 +127,8 @@ type 'len ggexpr =
 type 'len gextern = {
     e_loc   : L.t;
     e_name  : funname;
-    e_tyin  : 'len gty list;
-    e_tyout : 'len gty list;
+    e_tyin  : 'len gety list;
+    e_tyout : 'len gety list;
   }
 
 type ('len, 'info, 'asm) gmod_item =

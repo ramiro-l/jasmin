@@ -1,0 +1,7 @@
+extern fn add_u8(u8 x) -> u8;
+
+export fn main(reg ui8 a) -> reg u8 {
+  reg u8 r;
+  r = @add_u8(a);
+  return r;
+}

@@ -332,13 +332,17 @@ let pp_gexpr ~debug pp_len pp_var fmt = function
   | GEword e -> pp_ge ~debug pp_len pp_var fmt e
   | GEarray es -> Format.fprintf fmt "{@[%a@]}" (pp_ges ~debug pp_len pp_var) es
 
+let pp_extern_ty pp_size fmt (ty : 'len gety) =
+  let w = match ty with ETword (sg, _) -> sg | _ -> None in
+  F.fprintf fmt "%a" (pp_gtype ?w pp_size) (gty_of_gety ty)
+
 let pp_extern pp_size fmt (name, tin, tout) =
   let pp_rty fmt =
     match tout with
     | [] -> ()
-    | _  -> F.fprintf fmt " -> @[%a@]" (pp_list ",@ " (pp_gtype pp_size)) tout in
+    | _  -> F.fprintf fmt " -> @[%a@]" (pp_list ",@ " (pp_extern_ty pp_size)) tout in
   F.fprintf fmt "@[<hov 2>extern fn %s(%a)%t;@]"
-    name (pp_list ",@ " (pp_gtype pp_size)) tin pp_rty
+    name (pp_list ",@ " (pp_extern_ty pp_size)) tin pp_rty
 
 let pp_pitem ~debug pp_len pp_opn pp_var =
   let aux fmt = function

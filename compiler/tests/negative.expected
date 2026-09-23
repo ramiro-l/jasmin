@@ -748,6 +748,30 @@ fail/common/extern/extern_call_type_mismatch.jazz:
 
 "fail/common/extern/extern_call_type_mismatch.jazz", line 7 (14-15): can not implicitly cast bool into u64
 
+fail/common/extern/extern_call_wint_arg.jazz:
+
+"fail/common/extern/extern_call_wint_arg.jazz", line 5 (15-16): can not implicitly cast u8 into ui8
+
+fail/common/extern/extern_call_wint_arg.jazz:
+
+"fail/common/extern/extern_call_wint_arg.jazz", line 5 (15-16): can not implicitly cast u8 into ui8
+
+fail/common/extern/extern_call_wint_arg.jazz:
+
+"fail/common/extern/extern_call_wint_arg.jazz", line 5 (15-16): can not implicitly cast u8 into ui8
+
+fail/common/extern/extern_call_wint_arg_rev.jazz:
+
+"fail/common/extern/extern_call_wint_arg_rev.jazz", line 5 (14-15): can not implicitly cast ui8 into u8
+
+fail/common/extern/extern_call_wint_arg_rev.jazz:
+
+"fail/common/extern/extern_call_wint_arg_rev.jazz", line 5 (14-15): can not implicitly cast ui8 into u8
+
+fail/common/extern/extern_call_wint_arg_rev.jazz:
+
+"fail/common/extern/extern_call_wint_arg_rev.jazz", line 5 (14-15): can not implicitly cast ui8 into u8
+
 fail/common/extern/extern_call_without_marker.jazz:
 
 "fail/common/extern/extern_call_without_marker.jazz", line 5 (6-9): unknown function: `add'
@@ -2020,7 +2044,7 @@ Allowed args are:
 
 Statistics:
 	Annots:      4
-	Pretyping: 109
+	Pretyping: 115
 	Parsing:     4
 	Typing:     11
 	Compile:   219

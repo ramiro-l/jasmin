@@ -2104,7 +2104,10 @@ let rec tt_instr arch_info (env : 'asm Env.env) ((pannot,pi) : S.pinstr) : 'asm 
       assert (is = []); (* function calls return no implicit flag assignments *)
       let es = tt_exprs_cast arch_info.pd env_rhs (L.loc pi) args fsig.fs_tin in
       check_extern_args args es;
-      [mk_i (P.Csyscall(lvs, Syscall_t.ExternFun (fdef.P.e_name.P.fn_name, fdef.P.e_tyin, fdef.P.e_tyout), es))]
+      (* the declaration keeps the signed type (gety); the ABI only uses the gty *)
+      let tin  = List.map P.gty_of_gety fdef.P.e_tyin in
+      let tout = List.map P.gty_of_gety fdef.P.e_tyout in
+      [mk_i (P.Csyscall(lvs, Syscall_t.ExternFun (fdef.P.e_name.P.fn_name, tin, tout), es))]
       
   | (ls, xs), `Raw, { pl_desc = PEPrim (f, args) }, None
         when L.unloc f = "spill" || L.unloc f = "unspill"  ->
@@ -2635,8 +2638,8 @@ let tt_externfundef (arch_info : 'asm P.arch_info) (env0 : 'asm Env.env) loc (pe
   let fdef =
     P.{ e_loc   = loc;
         e_name  = P.F.mk (L.unloc pe.pex_name);
-        e_tyin  = List.map P.gty_of_gety fs_tin;
-        e_tyout = List.map P.gty_of_gety fs_tout } in
+        e_tyin  = fs_tin;
+        e_tyout = fs_tout } in
   Env.ExternFuns.push env0 fdef {fs_tin; fs_tout}
 
 (* -------------------------------------------------------------------- *)

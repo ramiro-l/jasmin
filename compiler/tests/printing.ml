@@ -61,6 +61,13 @@ let rec eq_pty x y =
   | Arr (a, n), Arr (b, m) -> Wsize.wsize_eqb a b && eq_pexpr_ n m
   | (Bty _ | Arr _), _ -> false
 
+and eq_gety x y =
+  match (x, y) with
+  | ETbool, ETbool | ETint, ETint -> true
+  | ETword (s1, w1), ETword (s2, w2) -> s1 = s2 && Wsize.wsize_eqb w1 w2
+  | ETarr (w1, n1), ETarr (w2, n2) -> Wsize.wsize_eqb w1 w2 && eq_pexpr_ n1 n2
+  | (ETbool | ETint | ETword _ | ETarr _), _ -> false
+
 and eq_pvar x y =
   x.v_name = y.v_name && x.v_kind = y.v_kind && eq_pty x.v_ty y.v_ty
   && eq_annotations x.v_annot y.v_annot
@@ -215,8 +222,8 @@ let eq_pmod_item x y =
   | MIglobal (x, i), MIglobal (y, j) -> eq_pvar x y && eq_pgexpr i j
   | MIextern e, MIextern f ->
       String.equal e.e_name.fn_name f.e_name.fn_name
-      && List.for_all2 eq_pty e.e_tyin f.e_tyin
-      && List.for_all2 eq_pty e.e_tyout f.e_tyout
+      && List.for_all2 eq_gety e.e_tyin f.e_tyin
+      && List.for_all2 eq_gety e.e_tyout f.e_tyout
   | (MIfun _ | MIparam _ | MIglobal _ | MIextern _), _ -> false
 
 let eq_pmod_items x y = List.for_all2 eq_pmod_item x y
