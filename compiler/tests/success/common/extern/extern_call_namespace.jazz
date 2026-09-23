@@ -1,9 +1,27 @@
 namespace A {
-  extern fn add(u64 x, u64 y) -> u64;
+  extern fn foo(u32 x y) -> u32;
 }
 
-export fn main(reg u64 a, reg u64 b) -> reg u64 {
-  reg u64 r;
-  r = @A::add(a, b);
-  return r;
+namespace B {
+  extern fn foo(u32 x) -> u32;
+}
+
+namespace C {
+  namespace D {
+    namespace E {
+        extern fn foo(u32 x) -> u32;
+    }
+  }
+}
+
+// Uses 'tmp' to bridge function return registers to parameter registers,
+// preventing ABI register conflicts between consecutive calls.
+export fn main(reg u32 a b) -> reg u32 {
+  reg u32 r s t tmp;
+  r = @A::foo(a, b);
+  tmp = r;
+  s = @B::foo(tmp);
+  tmp = s;
+  t = @C::D::E::foo(tmp);
+  return t;
 }

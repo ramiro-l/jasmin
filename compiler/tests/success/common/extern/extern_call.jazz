@@ -1,7 +1,7 @@
-extern fn add(u64 x, u64 y) -> u64;
+extern fn add(u32 x, u32 y) -> u32;
 
-export fn main(reg u64 a, reg u64 b) -> reg u64 {
-  reg u64 r;
+export fn main(reg u32 a, reg u32 b) -> reg u32 {
+  reg u32 r;
   r = @add(a, b);
   return r;
 }

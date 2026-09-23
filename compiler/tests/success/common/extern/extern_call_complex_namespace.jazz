@@ -11,35 +11,47 @@ namespace B {
 namespace C {
   extern fn get_val() -> u32;
   namespace A {
-    extern fn id() -> u32;
+    extern fn id(u32) -> u32;
   }
 }
 
 namespace D {
-  extern fn local_fn(u32 x) -> u32;
+  extern fn local_id(u32 x) -> u32;
 
-  fn inner_test(reg u32 a) -> reg u32 {
-    reg u32 r1 r2 r3;
-    r1 = @local_fn(a);
-    r2 = @global_id(r1);
-    r3 = @A::id(r2);
+  fn inner_id(reg u32 a) -> reg u32 {
+    reg u32 r1 r2 r3 tmp;
+    r1 = @local_id(a);
+    
+    tmp = r1;
+    r2 = @global_id(tmp);
+
+    tmp = r2;
+    r3 = @A::id(tmp);
+    
     return r3;
   }
 }
 
+// Uses 'tmp' for two reasons:
+// 1) To save the value of 'a' before a call because it's needed later and argument registers get overwritten ('a' is still alive).
+// 2) To bridge the return register of a function to the parameter register of the next one (ABI constraint).
 export
 fn main(reg u32 a) -> reg u32 {
-  reg u32 x y z;
-  x = @global_id(a);
-  y = @A::id(x);
-  z = @B::id();
-  x = y;
-  x += z;
-  y = @C::get_val();
-  x += y;
-  y = @C::A::id();
-  x += y;
-  y = D::inner_test(x);
-  x += y;
-  return x;
+  reg u32 id val tmp;
+  tmp = a;
+  id = @global_id(tmp);
+
+  tmp = a;
+  id = @A::id(tmp);
+
+  id = @B::id();
+
+  val = @C::get_val();
+  tmp = val;
+  id = @C::A::id(tmp);
+
+  tmp = a;
+  id = D::inner_id(tmp);
+  
+  return id;
 }

@@ -1,10 +1,10 @@
 param int M = 7;
 param int N = 3 + M;
-extern fn foo(u64[N + 11] arr) -> u64;
+extern fn foo(u32[N + 11] arr) -> u32;
 
-export fn main(reg u64 a) -> reg u64 {
-  reg u64 r;
-  stack u64[N + 11] arr;
+export fn main(reg u32 a) -> reg u32 {
+  reg u32 r;
+  stack u32[N + 11] arr;
   inline int i;
   for i = 0 to N + 11 {
     arr[i] = a;

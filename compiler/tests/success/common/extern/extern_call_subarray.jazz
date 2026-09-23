@@ -1,12 +1,13 @@
 param int N = 7;
-extern fn isZero(u64[N] arr) -> u64;
+extern fn isZero(u32[N] arr) -> u32;
 
-export fn main() -> reg u64 {
-  reg u64 r;
-  stack u64[2 * N] arr;
+export fn main() -> reg u32 {
+  reg u32 r;
+  reg u32 z = 0;
+  stack u32[2 * N] arr;
   inline int i;
   for i = 0 to 2 * N {
-    arr[i] = 0;
+    arr[i] = z;
   }
   r = @isZero(arr[0:N]);
   r = @isZero(arr[N:N]);
