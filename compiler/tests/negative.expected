@@ -1240,6 +1240,12 @@ register allocation: conflicting variables “z” and “res” must be merged 
   at "fail/register_allocation/x86-64/conflicting_variables.jazz", line 11 (2-14):
     res = f(z);
 
+fail/register_allocation/x86-64/extern_call_too_many_args.jazz:
+
+"fail/register_allocation/x86-64/extern_call_too_many_args.jazz", line 1 (47) to line 14 (1):
+compilation error in function run_add_7:
+register allocation: too many parameters according to the ABI (only 6 available on this architecture)
+
 fail/register_allocation/x86-64/merge_across_banks.jazz:
 
 "fail/register_allocation/x86-64/merge_across_banks.jazz", line 3 (2-12):
@@ -2017,4 +2023,4 @@ Statistics:
 	Pretyping: 109
 	Parsing:     4
 	Typing:     11
-	Compile:   218
+	Compile:   219
