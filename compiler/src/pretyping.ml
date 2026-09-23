@@ -44,6 +44,7 @@ type tyerror =
   | EqOpWithNoLValue
   | CallNotAllowed
   | ExternCallNotAllowed
+  | ExternCallArgNotReg
   | PrimNotAllowed
   | Unsupported         of string
   | UnknownPrim of A.symbol * string
@@ -205,6 +206,10 @@ let pp_tyerror fmt (code : tyerror) =
   | ExternCallNotAllowed ->
       F.fprintf fmt
         "external function calls not allowed at that point"
+
+  | ExternCallArgNotReg ->
+      F.fprintf fmt
+        "an argument of an external call must be a reg"
 
   | PrimNotAllowed ->
       F.fprintf fmt
@@ -729,6 +734,15 @@ let check_return_storage ~loc fname =
       | `Inline,  (W.Reg _   | W.Stack _ | W.Const)
       -> rs_tyerror ~loc (InvalidSignatureStorage(fname, sto, (L.unloc y).v_name,(L.unloc y).v_kind))
     )
+
+let check_extern_args args es =
+  let ok = function
+    | P.Pvar x -> P.is_ty_arr (P.ty_i x.gv) || P.is_reg_kind (P.kind_i x.gv)
+    | P.Psub _ -> true
+    | _        -> false in
+  List.iter2
+    (fun a e -> if not (ok e) then rs_tyerror ~loc:(L.loc a) ExternCallArgNotReg)
+    args es
 
 (* -------------------------------------------------------------------- *)
 let check_sig_lvs loc sig_ lvs =
@@ -2089,6 +2103,7 @@ let rec tt_instr arch_info (env : 'asm Env.env) ((pannot,pi) : S.pinstr) : 'asm 
       let lvs, is = tt_lvalues arch_info env_lhs (L.loc pi) ls None fsig.fs_tout in
       assert (is = []); (* function calls return no implicit flag assignments *)
       let es = tt_exprs_cast arch_info.pd env_rhs (L.loc pi) args fsig.fs_tin in
+      check_extern_args args es;
       [mk_i (P.Csyscall(lvs, Syscall_t.ExternFun (fdef.P.e_name.P.fn_name, fdef.P.e_tyin, fdef.P.e_tyout), es))]
       
   | (ls, xs), `Raw, { pl_desc = PEPrim (f, args) }, None

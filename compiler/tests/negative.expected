@@ -580,6 +580,42 @@ fail/common/bug_1214.jazz:
 compilation error in function main:
 stack allocation: the region associated to variable x is partial
 
+fail/common/extern/extern_call_arg_expr.jazz:
+
+"fail/common/extern/extern_call_arg_expr.jazz", line 8 (14-19): an argument of an external call must be a reg
+
+fail/common/extern/extern_call_arg_expr.jazz:
+
+"fail/common/extern/extern_call_arg_expr.jazz", line 8 (14-19): an argument of an external call must be a reg
+
+fail/common/extern/extern_call_arg_expr.jazz:
+
+"fail/common/extern/extern_call_arg_expr.jazz", line 8 (14-19): an argument of an external call must be a reg
+
+fail/common/extern/extern_call_arg_param.jazz:
+
+"fail/common/extern/extern_call_arg_param.jazz", line 10 (14-17): an argument of an external call must be a reg
+
+fail/common/extern/extern_call_arg_param.jazz:
+
+"fail/common/extern/extern_call_arg_param.jazz", line 10 (14-17): an argument of an external call must be a reg
+
+fail/common/extern/extern_call_arg_param.jazz:
+
+"fail/common/extern/extern_call_arg_param.jazz", line 10 (14-17): an argument of an external call must be a reg
+
+fail/common/extern/extern_call_arg_stack.jazz:
+
+"fail/common/extern/extern_call_arg_stack.jazz", line 10 (14-15): an argument of an external call must be a reg
+
+fail/common/extern/extern_call_arg_stack.jazz:
+
+"fail/common/extern/extern_call_arg_stack.jazz", line 10 (14-15): an argument of an external call must be a reg
+
+fail/common/extern/extern_call_arg_stack.jazz:
+
+"fail/common/extern/extern_call_arg_stack.jazz", line 10 (14-15): an argument of an external call must be a reg
+
 fail/common/extern/extern_call_array_length.jazz:
 
 "fail/common/extern/extern_call_array_length.jazz", line 12 (2-14): the expression a has type u64[8] while u64[4] is expected
@@ -1978,7 +2014,7 @@ Allowed args are:
 
 Statistics:
 	Annots:      4
-	Pretyping: 100
+	Pretyping: 109
 	Parsing:     4
 	Typing:     11
 	Compile:   218

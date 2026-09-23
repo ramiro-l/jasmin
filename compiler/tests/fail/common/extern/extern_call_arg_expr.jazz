@@ -1,0 +1,10 @@
+/* extern_call_arg_expr.jazz: external call argument is an expression
+ * EXPECTED: failure                                                */
+
+extern fn add(u64 x, u64 y) -> u64;
+
+export fn main(reg u64 a) -> reg u64 {
+  reg u64 r;
+  r = @add(a, a + 1);
+  return r;
+}
