@@ -1,0 +1,21 @@
+namespace arith {
+  namespace U32 {
+    extern fn add(u32 x, u32 y) -> u32;
+  }
+
+  namespace U64 {
+    extern fn add(u64 x, u64 y) -> u64;
+  }
+}
+
+export fn run_add_u32(reg u32 a, reg u32 b) -> reg u32 {
+  reg u32 r;
+  r = @arith::U32::add(a, b);
+  return r;
+}
+
+export fn run_add_u64(reg u64 a, reg u64 b) -> reg u64 {
+  reg u64 r;
+  r = @arith::U64::add(a, b);
+  return r;
+}

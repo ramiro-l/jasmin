@@ -1,0 +1,9 @@
+USED IN JASMIN: arith::U32::add(40, 2) = 42
+RESULT        : run_add_u32(40, 2) = 42
+USED IN JASMIN: arith::U64::add(40, 2) = 42
+RESULT        : run_add_u64(40, 2) = 42
+
+USED IN JASMIN: arith::U32::add(200, 55) = 255
+RESULT        : run_add_u32(200,55) = 255
+USED IN JASMIN: arith::U64::add(1000, 337) = 1337
+RESULT        : run_add_u64(1000,337) = 1337
