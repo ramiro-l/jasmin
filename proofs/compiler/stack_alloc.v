@@ -1659,6 +1659,19 @@ Definition alloc_extern_arg (e:pexpr) : cexec pexpr :=
   | _ => ok e
   end.
 
+Definition alloc_extern_res rmap (r:lval) :=
+  match r with
+  | Lvar x =>
+    if is_aarr (vtype x) then
+      Let p := get_regptr x in
+      let sr := sub_region_full x
+        (* TODO: Analizar si `r_writable := true` no es demasiado permissivo *)p
+        {| r_slot := x; r_align := Uptr; r_writable := true |} in
+      ok (set_move rmap x sr Valid, Lvar p)
+    else ok (rmap, r)
+  | _ => ok (rmap, r)
+  end.
+
 Definition alloc_syscall ii rmap rs o es :=
   add_iinfo ii
   match o with
@@ -1688,6 +1701,7 @@ Definition alloc_syscall ii rmap rs o es :=
     end
   | ExternFun _ _ _ =>
         Let es := mapM alloc_extern_arg es in
+        Let: (rmap, rs) := fmapM alloc_extern_res rmap rs in
         ok (rmap, [:: MkI ii (Csyscall rs o es)])
   end.
 

@@ -1,0 +1,17 @@
+extern fn make_array_len_8(u64 seed) -> u64[8];
+
+export fn run_make_array(reg u64 seed) -> reg u64 {
+  reg ptr u64[8] a;
+  reg u64 r, v;
+  inline int k;
+
+  a = @make_array_len_8(seed);
+
+  v = 0;
+  for k = 0 to 8 {
+    r = a[k];
+    v += r;
+  }
+
+  return v;
+}

@@ -1,0 +1,5 @@
+USED IN JASMIN: make_array_len_8(10) = [ 10 11 12 13 14 15 16 17 ]
+RESULT        : run_make_array(10) = 108 
+
+USED IN JASMIN: make_array_len_8(100) = [ 100 101 102 103 104 105 106 107 ]
+RESULT        : run_make_array(100) = 828 
