@@ -1,0 +1,12 @@
+param int LEN = 19;
+
+extern fn printf(u8[LEN] fmt, u32 arg);
+
+export fn main() -> reg u32 {
+  global u8[LEN] fmt = "I am %d years old\n\x00";
+  reg u32 years = 20;
+  @printf(fmt, years);
+
+  reg u32 SUCCESS = 0;
+  return SUCCESS;
+}
