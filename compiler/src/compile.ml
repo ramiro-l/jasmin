@@ -307,9 +307,9 @@ let compile (type reg regx xreg rflag cond asm_op extra_op)
   let remove_phi_nodes_fd fd = Ssa.remove_phi_nodes fd in
 
   let removereturn sp =
-    let fds, _data = Conv.prog_of_csprog sp in
-    let tokeep = RemoveUnusedResults.analyse fds in
-    tokeep
+    sp.E.p_funcs
+    |> List.map (fun fd -> snd (Conv.fdef_of_csfdef fd))
+    |> RemoveUnusedResults.analyse
   in
 
   let remove_wint_annot fd =
@@ -360,7 +360,14 @@ let compile (type reg regx xreg rflag cond asm_op extra_op)
   in
 
   let szs_of_fn fn =
-    (get_annot fn).stack_zero_strategy
+    match (get_annot fn).stack_zero_strategy with
+    | Some (szs, None) when wsize_lt Arch.max_store_size Arch.sp_min_align ->
+        (* The default clear step is the frame alignment, which
+           [sp_min_align] may raise beyond the widest store the
+           architecture can perform in one instruction (u128 vs u64 on
+           armv8a): cap the default at that width. *)
+        Some (szs, Some Arch.max_store_size)
+    | szs -> szs
   in
 
   (* This implements an analysis returning the set of variables becoming dead

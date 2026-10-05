@@ -9,15 +9,87 @@ type amodel =
   | WArray
   | BArray
 
+(* How a Jasmin global variable is extracted: either as an EasyCrypt
+   abbreviation, or as an EasyCrypt operator declared with the given options
+   (the options are not interpreted, they are printed as such between brackets:
+   "op [opaque] x = e."). *)
+type gmodel =
+  | GlobAbbrev
+  | GlobOp of string
+
+let string_of_gmodel = function
+  | GlobAbbrev -> "abbrev"
+  | GlobOp "" -> "op"
+  | GlobOp opts when String.contains opts ' ' -> Format.asprintf "op=%S" opts
+  | GlobOp opts -> Format.asprintf "op=%s" opts
+
+(* How the machine words of global variables are printed: as signed integers
+   (in [-2^(n-1), 2^(n-1))) or as unsigned ones (in [0, 2^n)).  The two are
+   equal modulo 2^n, so this does not change the meaning of the extracted
+   model; unsigned values avoid the unary minus, which is convenient when the
+   tables are used by reduction. *)
+type gsign =
+  | GlobSigned
+  | GlobUnsigned
+
+let string_of_gsign = function
+  | GlobSigned -> "signed"
+  | GlobUnsigned -> "unsigned"
+
+(* How global variables are extracted, as given by the --global-model
+   command-line option of jasmin2ec. *)
+type global_options = {
+  gmodel : gmodel;
+  gsign : gsign;
+}
+
+let default_global_options = { gmodel = GlobAbbrev; gsign = GlobSigned }
+
+(* Extraction of a global variable can be selected by an annotation on its
+   declaration:
+     #[abbrev]                    u64 g = 1;   (* abbrev g = ... *)
+     #[op]                        u64 g = 1;   (* op g = ... *)
+     #[op=opaque]                 u64 g = 1;   (* op [opaque] g = ... *)
+     #[op="opaque smt_opaque"]    u64 g = 1;   (* op [opaque smt_opaque] g = ... *)
+   When no such annotation is given, the default given on the command line is
+   used. *)
+let gmodel_of_annot annot =
+  let op_options =
+    Annot.on_attribute
+      ~on_empty:(fun _loc _nid () -> "")
+      ~on_id:(fun _loc _nid s -> s)
+      ~on_string:(fun _loc _nid s -> s)
+      (fun loc nid ->
+        Annot.error ~loc
+          "attribute for “%s” should be the options of the operator, given as \
+           an identifier or a string" nid)
+  in
+  Annot.ensure_uniq
+    [ ("abbrev", fun a -> Annot.none a; GlobAbbrev);
+      ("op", fun a -> GlobOp (op_options a)) ]
+    annot
+
+(* The printing of the machine words of a global variable can be
+   selected by an annotation on its declaration:
+     #[sign=signed]      u64 g = -1;   (* W64.of_int (-1) *)
+     #[sign=unsigned]    u64 g = -1;   (* W64.of_int 18446744073709551615 *)
+   When no such annotation is given, the default given on the command line is
+   used. *)
+let gsign_of_annot annot =
+  Annot.ensure_uniq1 "sign"
+    (Annot.filter_string_list None
+       [ ("signed", GlobSigned); ("unsigned", GlobUnsigned) ])
+    annot
+
 let ws2bytes ws = (int_of_ws ws) / 8
 
-module Scmp = struct
-  type t = string
+module Ws = struct
+  type t = wsize
   let compare = compare
 end
 
-module Ss = Set.Make(Scmp)
-module Ms = Map.Make(Scmp)
+module WsInt = Set.Make2(Ws)(BatInt)
+module Swi = WsInt.Product
 
 (* ------------------------------------------------------------------- *)
 (* Array theories in eclib *)
@@ -361,6 +433,7 @@ type ec_item =
     | Iimport of string list
     | IfromRequireImport of string * (string list)
     | Iabbrev of string * ec_expr
+    | Iop of string * string * ec_expr
     | ImoduleType of ec_module_type
     | Imodule of ec_module
 
@@ -376,7 +449,7 @@ module type EnvT = sig
   val pd: t -> Wsize.wsize
   val msfsz: t -> Wsize.wsize
   val arch: t -> architecture
-  val randombytes: t -> int list
+  val randombytes: t -> (wsize * int) list
   val set_fun: t -> ('a, 'b) func -> t
   val add_Array: t -> int -> unit
   val add_WArray: t -> int -> unit
@@ -387,8 +460,7 @@ module type EnvT = sig
   val add_SubArrayDirect: t -> int -> int -> int -> unit
   val add_SubArrayCast: t -> int -> int -> int -> int -> unit
   val add_ArrayAccessCast: t -> int -> int -> int -> unit
-  val add_randombytes: t -> int -> unit
-  val add_ty: t -> ty -> unit
+  val add_randombytes: t -> wsize -> int -> unit
   val add_jarray: t -> Wsize.wsize -> int -> unit
   val empty: architecture -> Wsize.wsize -> Wsize.wsize -> Sarraytheory.t ref -> t
   val create_name: t -> string -> string
@@ -430,7 +502,7 @@ module Env: EnvT = struct
         *)
       auxv: string BatVect.t Mpty.t ref;
       mutable count: int Mpty.t;
-      randombytes: Sint.t ref;
+      randombytes: Swi.t ref;
     }
 
   let vars env = env.vars
@@ -441,7 +513,7 @@ module Env: EnvT = struct
 
   let arch env = env.arch
 
-  let randombytes env = Sint.elements !(env.randombytes)
+  let randombytes env = Swi.elements !(env.randombytes)
 
   let array_theories env = !(env.array_theories)
 
@@ -483,7 +555,7 @@ module Env: EnvT = struct
     add_ArrayWords env sizewb sizeb;
     env.array_theories := Sarraytheory.add (ArrayAccessCast {sizews; sizewb; sizeb}) !(env.array_theories)
 
-  let add_randombytes env n = env.randombytes := Sint.add n !(env.randombytes)
+  let add_randombytes env ws n = env.randombytes := Swi.add (ws, n) !(env.randombytes)
 
   let add_jarray env ws n =
     let ats = Sarraytheory.add (Array n) !(env.array_theories) in
@@ -507,10 +579,6 @@ module Env: EnvT = struct
       alls = ref (Ss.add s !(env.alls));
       vars = Mv.add x s env.vars }
 
-  let add_ty env = function
-      | Bty _ -> ()
-      | Arr (_ws, n) -> add_Array env n
-
   let empty arch pd msfsz array_theories =
     {
       arch;
@@ -522,7 +590,7 @@ module Env: EnvT = struct
       array_theories;
       auxv  = ref Mpty.empty;
       count = Mpty.empty;
-      randombytes = ref Sint.empty;
+      randombytes = ref Swi.empty;
     }
 
   let set_fun env fd =
@@ -776,6 +844,12 @@ let pp_ec_item fmt it =
     Format.fprintf fmt "@[from %s require import@ @[%a@].@]" m (pp_list "@ " pp_string) is
   | Iabbrev (a, e) ->
     Format.fprintf fmt "@[abbrev %s =@ @[%a@].@]" a pp_ec_ast_expr e
+  | Iop (a, opts, e) ->
+    let pp_opts fmt = function
+      | "" -> ()
+      | opts -> Format.fprintf fmt " [%s]" opts
+    in
+    Format.fprintf fmt "@[op%a %s =@ @[%a@].@]" pp_opts opts a pp_ec_ast_expr e
   | ImoduleType mt ->
     Format.fprintf fmt "@[<v>@[module type %s = {@]@   @[<v>%a@]@ }.@]"
       mt.name (pp_list "@ " pp_ec_fun_decl) mt.funs
@@ -829,6 +903,7 @@ let fmt_arraywords_decl fmt (aw: arraywords) =
   in
   Format.fprintf fmt "@[<v>";
   pp_import_Int fmt ();
+  Format.fprintf fmt "from Jasmin require import JWord JWord_array.@ @ ";
   Format.fprintf fmt "require import %s %s.@ @ " arrayn warrayn;
   Format.fprintf fmt "clone export ArrayWords as %s  with @[%a@].@]@."
     (fmt_array_theory (ArrayWords aw))
@@ -996,14 +1071,22 @@ let toec_ty onarray env ty = match ty with
 let onarray_ty_dfl env ws n =
   Format.sprintf "%s.t %s.t" (fmt_Wsz ws) (ec_Array env n)
 
-let of_list_dfl env _ws n =
-  Eapp (Eident [ec_Array env n; "of_list"], [ec_ident "witness"])
+let of_list_dfl env ws n =
+  let witness = Format.asprintf "witness<:%s.t>" (fmt_Wsz ws) in
+  Eapp (Eident [ec_Array env n; "of_list"], [ec_ident witness])
+
+let randombytes_suffix_dfl ws n =
+  if ws = U8 then
+    (* in the U8 case, we just print the length for backward compatibility *)
+    Format.asprintf "%a" pp_length n
+  else
+    Format.asprintf "%a%s" pp_length n (fmt_Wsz ws)
 
 (* ------------------------------------------------------------------- *)
 (* Extraction of array operations *)
 
 module type EcArray = sig
-  val ec_darray8: Env.t -> int -> ec_expr
+  val ec_darray8: Env.t -> wsize -> int -> ec_expr
   val ec_cast_array: Env.t -> wsize * int -> wsize * int -> ec_expr -> ec_expr
   val toec_pget: Env.t -> Memory_model.aligned * Warray_.arr_access * wsize * var * ec_expr -> ec_expr
   val toec_psub: Env.t -> Warray_.arr_access * wsize * int * int ggvar * ec_expr -> ec_expr
@@ -1014,6 +1097,7 @@ module type EcArray = sig
   val add_arr: Env.t -> wsize -> int -> unit
   val add_jarray: Env.t -> wsize -> int -> unit
   val of_list:  Env.t -> wsize -> int -> ec_expr
+  val randombytes_suffix: wsize -> int -> string
 
 end
 
@@ -1034,14 +1118,15 @@ module EcArrayOld : EcArray = struct
 
   let ec_initi_var env (x, n, ws) = ec_initi env (ec_vari env x, n, ws)
 
-  let ec_darray8 env n =
-    let wa = ec_WArray env n in
+  let ec_darray8 env ws n =
+    let wa = ec_WArray env (arr_size ws n) in
+    let geti = Format.sprintf "get%i" (int_of_ws ws) in
     let eto = Efun1 ("a", Eapp (Eident [ec_Array env n; "init"], [
-      Efun1 ("i", Eapp (Eident [wa; "get8"], [ec_ident "a"; ec_ident "i"]))
+      Efun1 ("i", Eapp (Eident [wa; geti], [ec_ident "a"; ec_ident "i"]))
       ])) in
     Eapp (
             ec_ident "dmap",
-            [Eident [ec_WArray env n; "darray"]; eto]
+            [Eident [wa; "darray"]; eto]
           )
 
   let ec_cast_array env (ws, n) (wse, ne) e =
@@ -1138,16 +1223,18 @@ module EcArrayOld : EcArray = struct
   let add_jarray env ws n = Env.add_jarray env ws n
 
   let of_list =  of_list_dfl
+
+  let randombytes_suffix = randombytes_suffix_dfl
 end
 
 module EcWArray: EcArray = struct
-  let ec_darray8 env n =
-    Env.add_ArrayWords env 1 n;
-    let aw = fmt_array_theory (ArrayWords { sizew=1; sizea=n }) in
+  let ec_darray8 env ws n =
+    Env.add_ArrayWords env (ws2bytes ws) n;
+    let aw = fmt_array_theory (ArrayWords { sizew=ws2bytes ws; sizea=n }) in
     let eto = Eident [aw; "to_word_array"] in
     Eapp (
             ec_ident "dmap",
-            [Eident [ec_WArray env n; "darray"]; eto]
+            [Eident [ec_WArray env (arr_size ws n); "darray"]; eto]
           )
 
   let ec_cast_array env (ws, n) (wse, ne) e =
@@ -1251,11 +1338,13 @@ module EcWArray: EcArray = struct
   let add_jarray env ws n = Env.add_jarray env ws n
 
   let of_list =  of_list_dfl
+
+  let randombytes_suffix = randombytes_suffix_dfl
 end
 
 module EcBArray : EcArray = struct
-  let ec_darray8 (env: Env.t) (sz:int) =
-    Eident [ec_BArray env sz; "darray"]
+  let ec_darray8 (env: Env.t) ws (n:int) =
+    Eident [ec_BArray env (arr_size ws n); "darray"]
 
   let ec_cast_array (_env:Env.t) (ws1, sz1) (ws2, sz2) e =
     assert (Prog.arr_size ws1 sz1 = Prog.arr_size ws2 sz2);
@@ -1313,6 +1402,8 @@ module EcBArray : EcArray = struct
   let of_list env ws n =
     Eident [ec_BArray env (arr_size ws n); Format.sprintf "of_list%i" (int_of_ws ws)]
 
+  let randombytes_suffix ws n =
+    Format.asprintf "%i" (arr_size ws n)
 end
 
 (* ------------------------------------------------------------------- *)
@@ -1840,12 +1931,11 @@ struct
   let ec_syscall env o =
     match o with
     | Syscall_t.RandomBytes (ws, n) ->
-      let n = arr_size ws (Conv.int_of_cz n) in
-      Env.add_randombytes env n;
-      Format.asprintf "%s.randombytes_%a" syscall_mod_arg pp_length n
+      let n = Conv.int_of_cz n in
+      Env.add_randombytes env ws n;
+      Format.asprintf "%s.randombytes_%s" syscall_mod_arg (EA.randombytes_suffix ws n)
     | Syscall_t.ExternFun (name, _, _) ->
       name
-
   let ec_opn pd msfsz asmOp o =
     let s = Format.asprintf "%a" (pp_opn pd msfsz asmOp) o in
     if Ss.mem s keywords then s^"_" else s
@@ -1942,13 +2032,12 @@ struct
           |> List.map (fun x -> ESasgn ([LvIdent [ec_vars env x]], ec_ident "witness"))
       in
       let ret =
-          let ec_var x = ec_vari env (L.unloc x) in
-          match ec_leak_ret env (List.map ec_var f.f_ret) with
+          let ret = List.map (fun x -> Pvar (gkvar x)) f.f_ret in
+          let ret = List.map (toec_cast env) (List.combine f.f_tyout ret) in
+          match ec_leak_ret env ret with
           | [x] -> ESreturn x
           | xs -> ESreturn (Etuple xs)
       in
-      List.iter (Env.add_ty env) f.f_tyout;
-      List.iter (fun x -> Env.add_ty env x.v_ty) (f.f_args @ locals);
       {
           decl = {
               fname = (Env.get_funname env f.f_name);
@@ -1962,51 +2051,68 @@ struct
   (* ------------------------------------------------------------------- *)
   (* Program extraction *)
 
+  (* Register the array theory of a global array before the header is printed.
+     This must go through the array model: it decides which theories the
+     declaration of the global will name. *)
   let add_glob_arrsz env (x,d) =
     match d with
     | Global.Gword _ -> ()
     | Global.Garr(p,t) ->
       let ws, t = Conv.to_array x.v_ty p t in
       let n = Array.length t in
-      Env.add_jarray env ws n
+      EA.add_jarray env ws n
 
   let jmodel env = match Env.arch env with
     | X86_64 -> "JModel_x86"
     | ARM_M4 -> "JModel_m4"
+    | ARMv8A -> "JModel_armv8a"
     | RISCV  -> "JModel_riscv"
 
   let lib_slh env = match Env.arch env with
     | X86_64 -> "SLH64"
     | ARM_M4 -> "SLH32"
+    | ARMv8A -> "SLH64"
     | RISCV  -> "SLH32"
 
-  let ec_glob_decl env (x,d) =
+  let ec_glob_decl env global_options (x,d) =
+    let gsign = Option.default global_options.gsign (gsign_of_annot x.v_annot) in
+    let signed = gsign = GlobSigned in
     let w_of_z ws z = Eapp (Eident [fmt_Wsz ws; "of_int"], [Econst z]) in
-    let mk_abbrev e = Iabbrev (ec_vars env x, e) in
+    let gmodel = Option.default global_options.gmodel (gmodel_of_annot x.v_annot) in
+    let mk_decl e =
+      match gmodel with
+      | GlobAbbrev -> Iabbrev (ec_vars env x, e)
+      | GlobOp opts -> Iop (ec_vars env x, opts, e)
+    in
     match d with
-    | Global.Gword(ws, w) -> mk_abbrev (w_of_z ws (Conv.z_of_word ws w))
+    | Global.Gword(ws, w) ->
+      let z = if signed then Conv.z_of_word ws w else Conv.z_unsigned_of_word ws w in
+      mk_decl (w_of_z ws z)
     | Global.Garr(p,t) ->
-      let ws, t = Conv.to_array x.v_ty p t in
-      mk_abbrev (Eapp (EA.of_list env ws (Array.length t),
-                       [Elist (List.map (w_of_z ws) (Array.to_list t))]))
+      let ws, t = Conv.to_array ~signed x.v_ty p t in
+      mk_decl (Eapp (EA.of_list env ws (Array.length t),
+                     [Elist (List.map (w_of_z ws) (Array.to_list t))]))
 
   let ec_randombytes env =
-      let randombytes_decl a n =
-          let arr_ty = toec_ty env (Arr (U8, n)) in
+      let randombytes_decl a (ws, n) =
+          let arr_ty = toec_ty env (Arr (ws, n)) in
           {
-              fname = Format.asprintf "randombytes_%a" pp_length n;
+              fname = Format.asprintf "randombytes_%s" (EA.randombytes_suffix ws n);
               args = [(a, arr_ty)];
               rtys = [arr_ty];
           }
       in
-      let randombytes_f n =
-        let dmap = EA.ec_darray8 env n in
-        { decl = randombytes_decl "a" n
+      let randombytes_f (ws, n) =
+        let dmap = EA.ec_darray8 env ws n in
+        { decl = randombytes_decl "a" (ws, n)
         ; locals = []
         ; stmt = [ESsample ([LvIdent ["a"]], dmap); ESreturn (ec_ident "a")]
         }
       in
-      let randombytes = Env.randombytes env in
+      let randombytes =
+        Env.randombytes env
+        |> List.sort_uniq (fun (ws1, n1) (ws2, n2) -> compare (EA.randombytes_suffix ws1 n1) (EA.randombytes_suffix ws2 n2))
+      in
       if List.is_empty randombytes then
         []
       else
@@ -2024,7 +2130,7 @@ struct
           }
         ]
 
-  let toec_prog env asmOp globs funcs =
+  let toec_prog env asmOp global_options globs funcs =
       let add_glob_env env (x, d) =
         add_glob_arrsz env (x, d);
         Env.set_var env x
@@ -2067,12 +2173,12 @@ struct
       glob_imports @
       (leakage_imports env) @
       pp_array_theories (Env.array_theories env) @
-      (List.map (fun glob -> ec_glob_decl env glob) globs) @
+      (List.map (fun glob -> ec_glob_decl env global_options glob) globs) @
       (ec_randombytes env) @
       [top_mod]
 
-  let pp_prog env asmOp fmt globs funcs =
-    Format.fprintf fmt "%a@." pp_ec_prog (toec_prog env asmOp globs funcs)
+  let pp_prog env asmOp global_options fmt globs funcs =
+    Format.fprintf fmt "%a@." pp_ec_prog (toec_prog env asmOp global_options globs funcs)
 
 end
 
@@ -2093,7 +2199,7 @@ and used_func_i used i =
   | Cwhile(_, c1, _, _, c2) -> used_func_c (used_func_c used c1) c2
   | Ccall (_,f,_)   -> Ss.add f.fn_name used
 
-let extract ((globs,funcs):('info, 'asm) prog) arch pd msfsz asmOp (model: model) amodel fnames array_dir fmt =
+let extract ((globs,funcs):('info, 'asm) prog) arch pd msfsz asmOp (model: model) amodel (global_options: global_options) fnames array_dir fmt =
   let save_array_theories array_theories =
     match array_dir with
     | Some prefix ->
@@ -2131,6 +2237,6 @@ let extract ((globs,funcs):('info, 'asm) prog) arch pd msfsz asmOp (model: model
         (module EcLeakConstantTimeGlobal(EE): EcLeakage)
   ) in
   let module E = Extraction(EA)(EL) in
-  let prog = E.pp_prog env asmOp fmt globs funcs in
+  let prog = E.pp_prog env asmOp global_options fmt globs funcs in
   save_array_theories (Env.array_theories env);
   prog

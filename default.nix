@@ -17,7 +17,7 @@ let inherit (lib) optionals; in
 
 let coqPackages =
   if coqMaster then
-    let elpi-version = "3.7.1"; in
+    let elpi-version = "3.8.0"; in
     let rocqPackages = pkgs.rocqPackages.overrideScope (self: super: {
       rocq-core = super.rocq-core.override { version = "master"; };
       rocq-elpi = super.rocq-elpi.override { version = "master"; inherit elpi-version; };
@@ -29,6 +29,7 @@ let coqPackages =
       coq = super.coq.override { version = "master"; inherit rocqPackages; };
       inherit (rocqPackages) stdlib;
       mathcomp = super.mathcomp.override { version = "master"; };
+      mathcomp-word = super.mathcomp-word.override { version = "master"; };
       mathcomp-zify = super.mathcomp-zify.override { version = "master"; };
       coq-elpi = super.coq-elpi.override { version = "master"; inherit elpi-version; };
       hierarchy-builder = super.hierarchy-builder.override { version = "master"; };
@@ -42,11 +43,10 @@ let coqPackages =
         elpi-version = "2.0.7";
       };
       hierarchy-builder = super.hierarchy-builder.override { version = "1.9.1"; };
-      mathcomp = super.mathcomp.override { version = "2.3.0"; };
-  })
+      mathcomp = super.mathcomp.override { version = "2.4.0"; };
+      mathcomp-word = callPackage scripts/mathcomp-word.nix { inherit super; };
+    })
 ; in
-
-let mathcomp-word = callPackage scripts/mathcomp-word.nix { inherit coqPackages; }; in
 
 let easycrypt = callPackage scripts/easycrypt.nix {
   inherit ecRef;
@@ -62,10 +62,8 @@ let inherit (coqPackages.coq) ocamlPackages; in
 
 let oP =
   if enableFramePointers
-  then ocamlPackages.overrideScope' (self: super: {
-    ocaml = super.ocaml.overrideAttrs (o: {
-      configureFlags = o.configureFlags ++ [ "--enable-frame-pointers" ];
-    });
+  then ocamlPackages.overrideScope (self: super: {
+      ocaml = super.ocaml.override { framePointerSupport = true; };
   })
   else ocamlPackages
 ; in
@@ -82,17 +80,17 @@ stdenv.mkDerivation {
   buildInputs = []
     ++ optionals coqDeps [
       coqPackages.coq
-      mathcomp-word
+      coqPackages.mathcomp-word
       coqPackages.ITree
     ]
     ++ optionals testDeps ([ curl.bin oP.apron.out llvmPackages.bintools-unwrapped ] ++ (with python3Packages; [ python pyyaml ]))
-    ++ optionals ocamlDeps ([ mpfr ppl ] ++ (with oP; [
-         ocaml findlib dune_3
+    ++ optionals ocamlDeps ([ dune ppl ] ++ (with oP; [
+         ocaml findlib
          cmdliner
          angstrom
          batteries
-         menhir (oP.menhirLib or null) zarith camlidl apron yojson ]))
-    ++ optionals devTools (with oP; [ merlin ocaml-lsp ])
+         menhir menhirLib zarith apron yojson ]))
+    ++ optionals devTools ([ coqPackages.coq-lsp ] ++ (with oP; [ merlin ocaml-lsp ]))
     ++ optionals ecDeps [ easycrypt z3.out ]
     ++ optionals opamDeps [ rsync git pkg-config perl ppl mpfr opam ]
     ;

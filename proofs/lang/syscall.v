@@ -3,6 +3,7 @@ From HB Require Import structures.
 From mathcomp Require Import ssreflect ssrfun ssrbool seq eqtype ssralg.
 From Coq Require Import PArith ZArith.
 Require Import strings.
+From ITree Require Import ITree.
 Require Import
   word
   type
@@ -15,6 +16,11 @@ Variant syscall_t : Type :=
   | ExternFun of string & seq atype & seq atype.
 
 HB.instance Definition _ := hasDecEq.Build syscall_t syscall_t_eqb_OK.
+
+Variant RndEvent : Type -> Type :=
+| Rnd : Z -> RndEvent (seq u8).
+
+Notation with_RndEvent E := (RndEvent -< E).
 
 (* -------------------------------------------------------------------- *)
 (* For typing                                                           *)
@@ -51,21 +57,3 @@ Definition syscall_sig_s {pd:PointerData} (o:syscall_t) : syscall_sig_t :=
       {| scs_tin := map atype_to_reg args;
          scs_tout := map atype_to_reg rets |}
   end.
-
-
-(* -------------------------------------------------------------------- *)
-(* For the semantic                                                     *)
-Class syscall_sem (syscall_state : Type) := {
-  get_random : syscall_state -> Z -> syscall_state * seq u8;
-  (* Oráculo de las llamadas a funciones externas.
-     Modela la función externa como una función pura: recibe el nombre
-     (para poder distinguir unas de otras), los valores ya materializados
-     y el estado, y devuelve valores nuevos. No toca memoria.
-     Los TIPOS de esos valores no los elige el oráculo: vienen dados por
-     [syscall_sig_s], y [sem_syscall] verifica que la lista devuelta tenga
-     la forma esperada. *)
-  extern_call : syscall_state -> string -> values -> syscall_state * values
-}.
-
-
-Definition syscall_state_t {syscall_state : Type} {sc_sem: syscall_sem syscall_state} := syscall_state.

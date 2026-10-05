@@ -198,7 +198,9 @@ castop:
 | c=loc(castop1)? { c }
 
 cast:
-| T_INT        { `ToInt (None) }
+| i=loc(T_INT) {
+    Utils.warning Deprecated (L.of_loc i) "Syntax (int)e is deprecated. Use (uint)e, (sint)e, or just e instead";
+    `ToInt (None) }
 | s=T_INT_CAST { `ToInt (Some s)}
 | s=swsize     { `ToWord s }
 
@@ -533,8 +535,8 @@ pgexpr:
 | LBRACE es = rtuple(pexpr) RBRACE { GEarray es }
 
 pglobal:
-| pgd_type=ptype pgd_name=ident EQ pgd_val=pgexpr SEMICOLON
-  { { pgd_type ; pgd_name ; pgd_val  } }
+| pgd_annot=annotations pgd_type=ptype pgd_name=ident EQ pgd_val=pgexpr SEMICOLON
+  { { pgd_annot ; pgd_type ; pgd_name ; pgd_val  } }
 
 (* -------------------------------------------------------------------- *)
 pexec:

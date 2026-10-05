@@ -40,17 +40,18 @@ Require Export x86_params.
 
 Set SsrOldRewriteGoalsOrder.  (* change Set to Unset when porting the file, then remove the line when requiring MathComp >= 2.6 *)
 
-#[local] Existing Instance withsubword.
 #[local] Existing Instance direct_c.
 
 Section Section.
-Context {atoI : arch_toIdent} {syscall_state : Type} {sc_sem : syscall_sem syscall_state}.
+Context {atoI : arch_toIdent}.
 
 
 (* ------------------------------------------------------------------------ *)
 (* Stack alloc hypotheses. *)
 
 Section STACK_ALLOC.
+
+Context {wsw: WithSubWord}.
 
 Lemma lea_ptrP P' s1 ii e i x tag ofs w s2 pofs :
   P'.(p_globs) = [::]
@@ -82,7 +83,7 @@ Proof.
   move: hofs ok_pofs => -> /=.
   rewrite truncate_word_u wrepr0 => -[<-].
   rewrite GRing.addr0 -P'_globs in he |- * => hw.
-  by apply: (mov_wsP (sCP := sCP_stack) (p1:=P') dummy_instr_info tag w (cmp_le_refl U64) he hw).
+  exact: mov_wsP (cmp_le_refl U64) he hw.
 Qed.
 
 Lemma x86_mov_ofsP : mov_ofs_correct x86_saparams.(sap_mov_ofs).
@@ -97,7 +98,8 @@ Lemma x86_immediateP : immediate_correct x86_saparams.(sap_immediate).
 Proof.
   move=> P' ev s ii x z.
   case: x => - [] [] // [] // x xi _ /=.
-  apply: (mov_wsP (pT := progStack) (p1:= P') dummy_instr_info AT_none _ (cmp_le_refl _)); last reflexivity.
+  apply: (mov_wsP (pT := progStack) (p1:= P') dummy_instr_info AT_none _ (cmp_le_refl _));
+    last by rewrite /= /write_var /set_var /= orbT.
   by rewrite /= truncate_word_u.
 Qed.
 
@@ -107,12 +109,12 @@ Proof.
   move=> hxty hyty hzty hwty hz hw.
   rewrite /= /sem_sopn /= /get_gvar /= /get_var /= hz hw /=.
   rewrite /exec_sopn /= !truncate_word_u /= /write_var /set_var /=.
-  rewrite (convertible_eval_atype hxty) (convertible_eval_atype hyty) //=.
+  by rewrite (convertible_eval_atype hxty) (convertible_eval_atype hyty) /= orbT.
 Qed.
 
 End STACK_ALLOC.
 
-Definition x86_hsaparams : h_stack_alloc_params (ap_sap x86_params) :=
+Definition x86_hsaparams {wsw: WithSubWord} : h_stack_alloc_params (ap_sap x86_params) :=
   {|
     mov_ofsP := x86_mov_ofsP;
     sap_immediateP := x86_immediateP;
@@ -121,6 +123,8 @@ Definition x86_hsaparams : h_stack_alloc_params (ap_sap x86_params) :=
 
 (* ------------------------------------------------------------------------ *)
 (* Linearization hypotheses. *)
+
+#[local] Existing Instance withsubword.
 
 Section LINEARIZATION.
 
@@ -133,6 +137,24 @@ Definition vm_op_align
     .[to_var PF <- PF_of_word w]
     .[to_var ZF <- ZF_of_word w]
     .[x <- Vword w].
+
+Lemma x86_lassign_correct s x ws e (w : word ws) s':
+  let lcmd := x86_lassign x ws e in
+  sem_rexpr (emem s) (evm s) e >>= to_word ws = ok w ->
+  write_lexpr x (Vword w) s = ok s' ->
+  sem_fopn_args lcmd s = ok s'.
+Proof.
+  move=> /=; t_xrbindP => v -> /= hv hwr.
+  rewrite /exec_sopn /=.
+  case: ifP => /= h.
+  1: case: andP => [ [] hregx hws32 | hmov ] /=.
+  all: rewrite hv /= /sopn_sem /sopn_sem_ /= /semi_to_atype computational_eq_refl.
+  + by rewrite /x86_MOVX /size_32_64 hws32 h /= hwr.
+  + by rewrite /x86_MOV /= /size_8_64 h /= hwr.
+  by rewrite /x86_VMOVDQ (wsize_nle_u64_size_128_256 h) /= hwr.
+Qed.
+
+Opaque x86_lassign.
 
 Context {call_conv : calling_convention}.
 
@@ -163,7 +185,9 @@ Proof.
   move=> [ [? nrsp] vi1] [[tyr nr] vi2] tmp ts al sz s + /= ? hc _ _ +  _ /=; subst.
   set vrsp := {| vname := nrsp |}; set rsp := {| v_var := vrsp |}.
   set r := {| vname := nr |} => hget hne.
-  rewrite hget /= /exec_sopn /= truncate_word_u /= /set_var /= (convertible_eval_atype hc) /=.
+  erewrite x86_lassign_correct => /=; last first.
+  + by rewrite /set_var /= (convertible_eval_atype hc).
+  + by rewrite hget /= truncate_word_u.
   rewrite -cats1 sem_fopns_args_cat.
   set vm0 := (evm s).[r <- Vword ts].
   set vm2 := if sz != 0%Z then vm0.[vrsp <- Vword (ts - wrepr Uptr sz)] else vm0.
@@ -200,32 +224,19 @@ Proof.
     by repeat (rewrite Vm.setP_neq; last by apply /eqP => h; have := inj_to_var h); rewrite Vm.setP_eq.
 Qed.
 
-Lemma x86_lassign_correct s x ws e (w : word ws) s':
-  let lcmd := x86_lassign x ws e in
-  sem_rexpr (emem s) (evm s) e >>= to_word ws = ok w ->
-  write_lexpr x (Vword w) s = ok s' ->
-  sem_fopn_args lcmd s = ok s'.
-Proof.
-  move=> /=; t_xrbindP => v -> /= hv hwr.
-  rewrite /exec_sopn /=.
-  case: ifP => /= h; rewrite hv /= /sopn_sem /sopn_sem_ /= /semi_to_atype computational_eq_refl.
-  + by rewrite /x86_MOV /= /size_8_64 h /= hwr.
-  by rewrite /x86_VMOVDQ (wsize_nle_u64_size_128_256 h) /= hwr.
-Qed.
-
 Lemma x86_lmove_correct : lmove_correct x86_liparams.
 Proof.
-  move=> xd xs w ws w' s htxd htxs hget htr.
+  move=> xd xs ws w s _ htxd hget.
   rewrite /x86_liparams /lip_lmove /x86_lmove.
-  rewrite htxd; apply: x86_lassign_correct => /=.
-  + by rewrite hget /= htr.
-  by rewrite set_var_eq_type ?htxd.
+  apply: x86_lassign_correct => /=.
+  + exact: hget.
+  rewrite /set_var /=.
+  by case: vtype htxd.
 Qed.
 
 Lemma x86_lstore_correct : lstore_correct_aux x86_check_ws x86_lstore.
 Proof.
-  move=> xd xs ofs ws w wp s m htxs _ hgetd hgets hwr.
-  rewrite /x86_lstore (wsize_of_atypeP (convertible_eval_atype htxs)).
+  move=> xd xs ofs ws w wp s m _ hgetd hgets hwr.
   apply: x86_lassign_correct => /=; first by apply hgets.
   move: hgetd; t_xrbindP => ? hgetd hto.
   by rewrite hgetd /= /sem_sop2 /= hto /= !truncate_word_u /= truncate_word_u /= hwr.
@@ -236,8 +247,7 @@ Proof. apply/lstores_dfl_correct/x86_lstore_correct. Qed.
 
 Lemma x86_lload_correct : lload_correct_aux (lip_check_ws x86_liparams) x86_lload.
 Proof.
-  move=> xd xs ofs ws top s w vm hc hcheck; t_xrbindP => ? hgets hto hread hset.
-  rewrite /x86_lload (wsize_of_atypeP (convertible_eval_atype hc)).
+  move=> xd xs ofs ws top s w vm hcheck; t_xrbindP => ? hgets hto hread hset.
   apply: x86_lassign_correct => /=.
   + rewrite hgets /= /sem_sop2 /= hto /=.
     by rewrite !truncate_word_u /= truncate_word_u /= hread /= truncate_word_u.
@@ -297,7 +307,7 @@ Proof.
   split=> /=.
   + by move=> _ ? _ [<-].
   + move=> _ ? _ [<-] _ fd ->; by exists fd.
-  move=> ???? _ ? _ ?? [<-]; exact: (wiequiv_f_eq (scP := sCP_stack)).
+  move=> ?????? _ ? _ ?? [<-]; exact: (wiequiv_f_eq (scP := sCP_stack)).
 Qed.
 
 (* ------------------------------------------------------------------------ *)
@@ -415,7 +425,7 @@ Lemma lom_eqv_set_xreg rip (xr : xreg_t) m s :
   lom_eqv rip m s ->
   lom_eqv rip (with_vm m (evm m).[to_var xr <- Vword (asm_xreg s xr)]) s.
 Proof.
-  case => h1 h2 h3 h4 h5 h6 h7 h9; split => //; rewrite /eqflags /get_var /=.
+  case => h2 h3 h4 h5 h6 h7 h9; split => //; rewrite /eqflags /get_var /=.
   + by rewrite Vm.setP_neq //; apply/eqP; case: h4; auto.
   1,2,4: by move=> x; rewrite Vm.setP_neq; auto.
   move=> x; case: (to_var xr =P to_var x) => [h | /eqP hne].
@@ -521,7 +531,7 @@ Proof.
   move: hwm; rewrite /mem_write_vals /= /mem_write_val /= !truncate_word_u /= truncate_word_u /= => <-; do 2!f_equal.
   rewrite /x86_VINSERTI128 /winserti128 /split_vec /=; f_equal.
   congr (fun x => [::x; wh]).
-  case: hlow => _ _ _ _ _ _ hu _.
+  case: hlow => _ _ _ _ _ hu _.
   move /get_varP: hvl => -[]/= ? hd _; subst vl.
   have := hu lr.
   case: (evm m).[to_var lr] hd hwl => //= ws wl' _ /truncate_wordP [] hle ? /andP[] _ /eqP ?; subst.
@@ -573,7 +583,7 @@ Proof.
         rewrite zero_extend0.
         set id := instr_desc_op (XOR U64).
         rewrite /SF_of_word msb0.
-        by have [s' -> /= ?]:= (@compile_lvals _ _ _ _ _ _ _ _ _ _ _
+        by have [s' -> /= ?]:= (@compile_lvals _ _ _ _ _ _ _ _ _
              rip ii m lvs m' s [:: Reg r; Reg r]
              id.(id_out) id.(id_tout)
              (let vf := Some false in let: vt := Some true in (::vf, vf, vf, vt, vt & (0%R: word U64)))
@@ -592,7 +602,7 @@ Proof.
       rewrite truncate_word_le // /x86_XOR /size_8_64 hsz64 /= wxor_xx.
       set id := instr_desc_op (XOR sz).
       rewrite /SF_of_word msb0.
-      by have [s' -> /= ?]:= (@compile_lvals _ _ _ _ _ _ _ _ _ _ _
+      by have [s' -> /= ?]:= (@compile_lvals _ _ _ _ _ _ _ _ _
              rip ii m lvs m' s [:: Reg r; Reg r]
              id.(id_out) id.(id_tout)
              (let vf := Some false in let: vt := Some true in (::vf, vf, vf, vt, vt & (0%R: word sz)))
@@ -616,7 +626,7 @@ Proof.
     rewrite /x86_VPXOR hidc /= /size_128_256 wsize_ge_U256.
     have -> /= : (U128 ≤ sz)%CMP by case: (sz) hsz64.
     rewrite wxor_xx; set id := instr_desc_op (VPXOR sz).
-    by have [s' -> /= ?] := (@compile_lvals _ _ _ _ _ _ _ _ _ _ _
+    by have [s' -> /= ?] := (@compile_lvals _ _ _ _ _ _ _ _ _
                rip ii m lvs m' s [:: a0; XReg r; XReg r]
                id.(id_out) id.(id_tout)
                (0%R: word sz)

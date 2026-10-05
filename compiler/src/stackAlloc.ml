@@ -106,6 +106,19 @@ module StackAlloc (Arch: Arch_full.Arch) = struct
 
 module Regalloc = Regalloc (Arch)
 
+(* Keep the stack pointer [Arch.sp_min_align]-aligned across calls: frame
+   sizes are rounded up to the frame alignment
+   ([stack_frame_allocation_size]), so raise the alignment of every function
+   that actually uses the stack. Functions with no stack footprint at all
+   keep their alignment (an export function may only use SavedStackNone when
+   its alignment is U8). *)
+let enforce_sp_min_align ~stack_size ~extra_size ~max_stk align =
+  if Z.equal max_stk Z.zero
+     && Z.equal stack_size Z.zero
+     && extra_size = 0
+  then align
+  else Utils0.cmp_max wsize_cmp align Arch.sp_min_align
+
 let memory_analysis pp_sr pp_err ~debug callee_saved_strategy up =
   if debug then Format.eprintf "START memory analysis@.";
   let p = Conv.prog_of_cuprog up in
@@ -215,27 +228,22 @@ let memory_analysis pp_sr pp_err ~debug callee_saved_strategy up =
   in
 
   let fds, _ = Conv.prog_of_csprog sp' in
-  
+  let fds_noextra = List.map snd fds in
+
   if debug then
     Format.eprintf "After memory analysis@.%a@."
-      (Printer.pp_prog ~debug:true Arch.pointer_data Arch.msf_size Arch.asmOp) ([], (List.map snd fds));
-  
+      (Printer.pp_prog ~debug:true Arch.pointer_data Arch.msf_size Arch.asmOp) ([], fds_noextra);
+
   (* remove unused result *)
-  let tokeep = RemoveUnusedResults.analyse fds in
+  let tokeep = RemoveUnusedResults.analyse fds_noextra in
   (* TODO: the code is duplicated between here and compiler.v, we should factorize *)
-  let returned_params fn =
-    let sao = get_sao fn in
-    let _, fd = List.find (fun (_, fd) -> fd.f_name = fn) fds in
-    match fd.f_cc with
-    | Export -> Some sao.sao_return
-    | _ -> None
-  in
   let tokeep fn =
-    match returned_params fn with
-    | Some l ->
-        let l' = List.map ((=) None) l in
-        if List.for_all (fun x -> x) l' then None else Some l'
-    | None -> tokeep fn
+    let fd = List.find (fun fd -> fd.f_name = fn) fds_noextra in
+    match fd.f_cc with
+    | Export ->
+       let l = List.map ((=) None) (get_sao fn).sao_return in
+       if List.fold_left ( && ) true l then None else Some l
+    | Subroutine | Internal -> tokeep fn
   in
   let deadcode (extra, fd) =
     let (fn, cfd) = Conv.cufdef_of_fdef fd in
@@ -285,6 +293,12 @@ let memory_analysis pp_sr pp_err ~debug callee_saved_strategy up =
           let max_call_depth = Z.max max_call_depth fn_max_call_depth in
           align, max_stk, max_call_depth
         ) sao.sao_calls (align, Z.zero, Z.zero) in
+
+    let align =
+      enforce_sp_min_align
+        ~stack_size:(Conv.z_of_cz csao.Stack_alloc.sao_size)
+        ~extra_size ~max_stk align
+    in
 
     (* if we zeroize the stack, we ensure that the max size is a multiple of the
        size of the clear step. We use [fd.f_annot.stack_zero_strategy] and not
@@ -387,6 +401,12 @@ let memory_analysis pp_sr pp_err ~debug callee_saved_strategy up =
           let max_call_depth = Z.max max_call_depth fn_max_call_depth in
           align, max_stk, max_call_depth
         ) sao.sao_calls (align, Z.zero, Z.zero) in
+
+    let align =
+      enforce_sp_min_align
+        ~stack_size:(Conv.z_of_cz csao.Stack_alloc.sao_size)
+        ~extra_size ~max_stk align
+    in
     (* if we zeroize the stack, we may have to increase the alignment *)
     let align =
       match fd.f_cc, fd.f_annot.stack_zero_strategy with
