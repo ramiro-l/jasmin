@@ -1,0 +1,20 @@
+// With #[noprefix] the emitted symbol is the bare identifier: namespaces only
+// disambiguate the Jasmin-level name, so both declarations below call C's `add`.
+
+namespace A {
+  #[noprefix]
+  extern fn add(u32 x, u32 y) -> u32;
+}
+
+namespace B {
+  #[noprefix]
+  extern fn add(u32 x, u32 y) -> u32;
+}
+
+export fn run(reg u32 a b) -> reg u32 {
+  reg u32 r s tmp;
+  r = @A::add(a, b);
+  tmp = r;
+  s = @B::add(tmp, b);
+  return s;
+}

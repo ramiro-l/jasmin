@@ -1,11 +1,40 @@
 param int LEN = 19;
+type fmt = u8[LEN];
 
-extern fn printf(u8[LEN] fmt, u32 arg);
+// one integer argument
+#[linkname="printf"] extern fn printf_u8_1 (fmt f, u8  x1);
+#[linkname="printf"] extern fn printf_u32_1(fmt f, u32 x1);
+#[linkname="printf"] extern fn printf_u64_1(fmt f, u64 x1);
+
+// two integer arguments
+#[linkname="printf"] extern fn printf_u8_2 (fmt f, u8  x1, u8  x2);
+#[linkname="printf"] extern fn printf_u32_2(fmt f, u32 x1, u32 x2);
+#[linkname="printf"] extern fn printf_u64_2(fmt f, u64 x1, u64 x2);
+
+// three integer arguments
+#[linkname="printf"] extern fn printf_u8_3 (fmt f, u8  x1, u8  x2, u8  x3);
+#[linkname="printf"] extern fn printf_u32_3(fmt f, u32 x1, u32 x2, u32 x3);
+#[linkname="printf"] extern fn printf_u64_3(fmt f, u64 x1, u64 x2, u64 x3);
+
+// four integer arguments
+#[linkname="printf"] extern fn printf_u8_4 (fmt f, u8  x1, u8  x2, u8  x3, u8  x4);
+#[linkname="printf"] extern fn printf_u32_4(fmt f, u32 x1, u32 x2, u32 x3, u32 x4);
+#[linkname="printf"] extern fn printf_u64_4(fmt f, u64 x1, u64 x2, u64 x3, u64 x4);
+
+// five integer arguments
+#[linkname="printf"] extern fn printf_u8_5 (fmt f, u8  x1, u8  x2, u8  x3, u8  x4, u8  x5);
+#[linkname="printf"] extern fn printf_u32_5(fmt f, u32 x1, u32 x2, u32 x3, u32 x4, u32 x5);
+#[linkname="printf"] extern fn printf_u64_5(fmt f, u64 x1, u64 x2, u64 x3, u64 x4, u64 x5);
 
 export fn main() -> reg u32 {
-  global u8[LEN] fmt = "I am %d years old\n\x00";
+  global fmt one = "I am %d years old\n\x00";
+  global fmt two = "years: %d and %d.\n\x00";
   reg u32 years = 20;
-  @printf(fmt, years);
+  reg u32 extra = 7;
+
+  // Both calls resolve to libc `printf` (see `make symbol`).
+  @printf_u32_1(one, years);
+  @printf_u32_2(two, years, extra);
 
   reg u32 SUCCESS = 0;
   return SUCCESS;

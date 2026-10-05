@@ -1665,7 +1665,7 @@ Definition alloc_extern_res rmap (r:lval) :=
     if is_aarr (vtype x) then
       Let p := get_regptr x in
       let sr := sub_region_full x
-        (* TODO: Analizar si `r_writable := true` no es demasiado permissivo *)p
+        (* TODO: Analizar si `r_writable := true` no es demasiado permissivo *)
         {| r_slot := x; r_align := Uptr; r_writable := true |} in
       ok (set_move rmap x sr Valid, Lvar p)
     else ok (rmap, r)

@@ -1,0 +1,18 @@
+// The #[linkname="..."] annotation decouples the emitted symbol from the
+// (possibly namespaced) Jasmin name: both declarations below call C's `add`.
+
+#[linkname="add"]
+extern fn add_plain(u32 x, u32 y) -> u32;
+
+namespace A {
+  #[linkname="add"]
+  extern fn add_namespaced(u32 x, u32 y) -> u32;
+}
+
+export fn run(reg u32 a b) -> reg u32 {
+  reg u32 r s tmp;
+  r = @add_plain(a, b);
+  tmp = r;
+  s = @A::add_namespaced(tmp, b);
+  return s;
+}

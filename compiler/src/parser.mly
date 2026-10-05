@@ -512,13 +512,14 @@ pexternfun_paramdecl:
 | ty = ptype vs = separated_list(empty, var) { (ty, vs) }
 
 pexternfundef:
-| EXTERN FN
+| a=annotations EXTERN FN
     name = ident
     args = parens_tuple(pexternfun_paramdecl)
     rty  = prefix(RARROW, tuple(ptype))?
     SEMICOLON
 
-  { { pex_name = name;
+  { { pex_annot = a;
+      pex_name = name;
       pex_args = args;
       pex_rty  = rty ; } }
 

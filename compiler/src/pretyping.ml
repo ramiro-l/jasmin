@@ -682,6 +682,31 @@ let tt_fun (env : 'asm Env.env) { L.pl_desc = x; L.pl_loc = loc; } =
 let tt_externfun (env : 'asm Env.env) { L.pl_desc = x; L.pl_loc = loc; } =
   Env.ExternFuns.find x env |> oget ~exn:(tyerror ~loc (UnknownExternFun x))
 
+(* Linkage name of an extern declaration:
+   - #[linkname="…"] sets the emitted symbol (absolute), or
+   - #[noprefix] emits the bare identifier, without the namespace prefix.
+   When neither is present the (fully-qualified) Jasmin name is used,
+   preserving the previous behaviour. *)
+let get_extern_linkname (annot : Annotations.annotations) : string option =
+  let mk_link =
+    Annot.on_attribute
+      ~on_id:(fun _ _ s -> s)
+      ~on_string:(fun _ _ s -> s)
+      (fun loc id -> Annot.error ~loc "attribute for “%s” should be a string" id)
+  in
+  Annot.ensure_uniq1 "linkname" mk_link annot
+
+let has_extern_noprefix (annot : Annotations.annotations) : bool =
+  match Annot.ensure_uniq1 "noprefix" Annot.none annot with
+  | Some () -> true
+  | None -> false
+
+(* Last component of a possibly namespace-qualified name. *)
+let unqualified_name name =
+  match List.rev (String.split_on_char ':' name) with
+  | x :: _ -> x
+  | [] -> name
+
 (* -------------------------------------------------------------------- *)
 let check_ty_eq ~loc ~(from : P.epty) ~(to_ : P.epty) =
   if not (P.epty_equal from to_) then
@@ -2107,7 +2132,13 @@ let rec tt_instr arch_info (env : 'asm Env.env) ((pannot,pi) : S.pinstr) : 'asm 
       (* the declaration keeps the signed type (gety); the ABI only uses the gty *)
       let tin  = List.map P.gty_of_gety fdef.P.e_tyin in
       let tout = List.map P.gty_of_gety fdef.P.e_tyout in
-      [mk_i (P.Csyscall(lvs, Syscall_t.ExternFun (fdef.P.e_name.P.fn_name, tin, tout), es))]
+      let link =
+        match get_extern_linkname fdef.P.e_annot with
+        | Some s -> s
+        | None ->
+            let name = fdef.P.e_name.P.fn_name in
+            if has_extern_noprefix fdef.P.e_annot then unqualified_name name else name in
+      [mk_i (P.Csyscall(lvs, Syscall_t.ExternFun (link, tin, tout), es))]
       
   | (ls, xs), `Raw, { pl_desc = PEPrim (f, args) }, None
         when L.unloc f = "spill" || L.unloc f = "unspill"  ->
@@ -2638,6 +2669,7 @@ let tt_externfundef (arch_info : 'asm P.arch_info) (env0 : 'asm Env.env) loc (pe
   let fdef =
     P.{ e_loc   = loc;
         e_name  = P.F.mk (L.unloc pe.pex_name);
+        e_annot = pannot_to_annotations pe.pex_annot;
         e_tyin  = fs_tin;
         e_tyout = fs_tout } in
   Env.ExternFuns.push env0 fdef {fs_tin; fs_tout}

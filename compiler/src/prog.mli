@@ -127,6 +127,7 @@ type 'len ggexpr =
 type 'len gextern = {
     e_loc   : L.t;
     e_name  : funname;
+    e_annot : Annotations.annotations;
     e_tyin  : 'len gety list;
     e_tyout : 'len gety list;
   }
