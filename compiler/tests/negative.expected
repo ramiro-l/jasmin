@@ -2056,7 +2056,7 @@ Allowed args are:
 
 Statistics:
 	Annots:      4
-	Pretyping: 115
+	Pretyping: 118
 	Parsing:     4
 	Typing:     11
 	Compile:   219
