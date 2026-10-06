@@ -15,16 +15,3 @@ let get_random (z:BinNums.coq_Z) =
   assert (0 <= n);
   List.init n random_char
 
-(* Oráculo de llamadas externas para el evaluador.
-   El evaluador no tiene forma de conocer el cuerpo de una función externa,
-   así que lo único honesto es devolver una lista vacía de resultados: no
-   afirmamos saber qué devuelve.  Alcanza para que [exec_syscall_s] no falle
-   de forma inesperada, pero un extern que devuelva algo seguirá dando un
-   error de tipo, que es el comportamiento correcto mientras el evaluador no
-   sepa simular la función externa. *)
-let extern_call (s : state) (_name : string) (_vs : Values.values) =
-  s, ([] : Values.values)
-
-let sc_sem : state Syscall.syscall_sem =
-  { Syscall.get_random; Syscall.extern_call }
-
