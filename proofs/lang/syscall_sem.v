@@ -24,7 +24,13 @@ Local Open Scope monad_scope.
   : with_RndEvent E :=
   fun T e => mfun2 (inr1 (rE T e)).
 
+(* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =  *)
+(* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =  *)
+(* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =  *)
+
 Section SourceSysCall.
+
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
 Context
   {pd: PointerData}
@@ -37,12 +43,17 @@ Implicit Types
   (vs : values)
 .
 
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+
+(* SEMANTICA: Definimos la semantica de RandomBytes *)
 Definition exec_getrandom_u len vs : itree E values :=
   iassert (if vs is [:: v] then is_ok (to_arr len v) else false) ErrType;;
   bs <- trigger (Rnd len);;
   a <- iresult (WArray.fill len bs);;
   Ret [:: Varr a].
 
+(* SEMANTICA: Definimos la semantica de todas las syscalls: RandomBytes, ... *)
+(*            Notar que su tipo de retorno es memoria y valores *)
 Definition exec_syscall_u
   (m : mem) (o : syscall_t) vs : itree E (mem * values) :=
   match o with
@@ -52,16 +63,27 @@ Definition exec_syscall_u
       Ret (m, vs')
   end.
 
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+
+(* Definimos los tipos de entrada y salida de las syscalls *)
+(* TODO: analizar más ... *)
 Definition sc_in_u o :=
   [seq eval_atype t | t <- (syscall_sig_u o).(scs_tin)].
 Definition sc_out_u o :=
   [seq eval_atype t | t <- (syscall_sig_u o).(scs_tout)].
 
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+
+(* PROP Compara resultados de syscalls *)
+(* La idea es que dos resultados son equivalentes si
+ * - Tienen la misma memoria 
+ * - Sus valores de salida son similares (TODO: entender bien values_uincl)*)
 Definition sc_res_uincl (r1 r2 : mem * values) : Prop :=
   let '(m1, vres1) := r1 in
   let '(m2, vres2) := r2 in
   m1 = m2 /\ values_uincl vres1 vres2.
 
+(* LEMA: Si los argumentos son similares, entonces los resultados tambien *)
 Lemma exec_syscallPu_eutt m o vargs vargs' :
   values_uincl vargs vargs' ->
   eutt sc_res_uincl
@@ -84,6 +106,7 @@ case: vargs vargs' => [|va [|? vargs]] [|va' [|? vargs']] /List_Forall2_inv //=.
 by move=> _; rewrite !bind_throw; apply: eqit_throw.
 Qed.
 
+(* LEMA ( importante ): Igual a `exec_syscallPu_eutt` pero con lxeutt *)
 Lemma exec_syscallPu m o vargs vargs' :
   values_uincl vargs vargs' ->
   lxeutt sc_res_uincl
@@ -91,8 +114,19 @@ Lemma exec_syscallPu m o vargs vargs' :
     (exec_syscall_u m o vargs').
 Proof using. move=> h; apply: eutt_lxeutt; exact: exec_syscallPu_eutt. Qed.
 
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+
+(* PROP: Equivalencia de memoria *)
+(* La idea es que dos estados de memoria son equivalentes si
+ * - Tienen la misma estructura de pila
+ * - Tienen la misma validación de memoria *)
+(*               `validw m1 =3 validw m2`
+  “  Para todo acceso (alineación, puntero, tamaño),   ”
+  “   validw m1 y validw m2 dan el mismo resultado     ”    *)
 Definition mem_equiv m1 m2 := stack_stable m1 m2 /\ validw m1 =3 validw m2.
 
+(* LEMA ( importante ): Si ejecuto esta syscall, la memoria resultante no 
+                        rompe la semántica de la memoria *)
 Lemma exec_syscallSu m o vargs :
   lutt_eT
     (fun '(m', _) => mem_equiv m m')
@@ -103,6 +137,10 @@ apply: lutt_bind; first exact: lutt_true.
 by move=> ? _; apply/lutt_Ret'.
 Qed.
 
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+
+(* LEMA ( importante ): La ejecución de la syscall devuelve un resultado que 
+                        tiene el tipo correcto según la firma de salida. *)
 Lemma exec_syscall_u_typed_res m o vs :
   lutt_eT
     (fun '(_, vs') => truncate_vals (sc_out_u o) vs' = ok vs')
@@ -126,48 +164,17 @@ rewrite !bind_ret_l; apply/lutt_Ret'.
 by rewrite /truncate_val /= WArray.castK /=.
 Qed.
 
-(* -------------------------------------------------------------------- *)
-(* Conversion de una lista de valores (runtime) a una tupla tipada
-   [sem_tuple ts].  Se usa para darle forma a lo que devuelve el oraculo
-   [extern_call]: los tipos los fija la ABI ([syscall_sig_s]), no el
-   oraculo, asi que esta conversion es la que valida el resultado.
-   Si la cantidad de valores no coincide con la de tipos, o algun valor
-   no tiene el tipo esperado, la conversion falla con [ErrType]. *)
-Fixpoint vals_to_tuple (ts : seq ctype) (vs : values) : exec (sem_tuple ts) :=
-  match ts as ts' return values -> exec (sem_tuple ts') with
-  | [::] => fun vs => if vs is [::] then ok tt else type_error
-  | t :: ts' => fun vs =>
-      if vs is v :: vs'
-      then Let x := of_val t v in
-      Let xs := vals_to_tuple ts' vs' in
-      (* [of_val] da un [sem_t t]; la tupla pide [sem_ot t], y [sem_prod_id]
-         es exactamente el pasaje (mete un [Some] solo para [cbool]). *)
-      ok (add_tuple (sem_prod_id x) xs)
-      else type_error
-  end vs.
-
-(* PENDIENTE: lemma de afinamiento para [vals_to_tuple]
-   (si [values_uincl vs vs'] y la conversion de [vs] da [v], entonces la de
-   [vs'] da un [v'] afinado).  No es necesaria todavia para la semantica,
-   pero hara falta cuando [extern_call] tenga que respetar [values_uincl];
-   [val_uincl] sobre tuplas no se descompone directo con [add_tuple], asi
-   que hay que pasar por [list_ltuple] (values.v:722). *)
-
-(* -------------------------------------------------------------------- *)
-(* Recolecta los argumentos currificados de un [sem_prod] en una lista de
-   [values], para poder pasarselos enteros a [extern_call].
-   Cada argumento se convierte a [value] con [to_val] (values.v).
-   Es el analogo heterogeneo de [curry] (sem_type.v). *)
-Fixpoint collect_args (ts : seq ctype) {A : Type} :
-  (values -> A) -> sem_prod ts A :=
-  match ts as ts' return ((values -> A) -> sem_prod ts' A) with
-  | [::] => fun f => f [::]
-  | t :: ts' => fun f v => collect_args ts' (fun vs => f (to_val v :: vs))
-  end.
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
 End SourceSysCall.
 
+(* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =  *)
+(* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =  *)
+(* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =  *)
+
 Section StackSyscall.
+
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
 Context
   {pd : PointerData}
@@ -183,39 +190,57 @@ Implicit Types
   (len : pointer)
 .
 
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+
 Definition sc_in_s o :=
   [seq eval_atype t | t <- (syscall_sig_s o).(scs_tin)].
 Definition sc_out_s o :=
   [seq eval_atype t | t <- (syscall_sig_s o).(scs_tout)].
 
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+
+(* LEMA: Los argumentos de la syscall no son arreglos. *)
 Lemma syscall_sig_s_noarr o : all is_not_carr (sc_in_s o).
 Proof. by case: o. Qed.
 
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+
 (* Cast syscall inputs to signature *)
-Definition sem_syscall_cast o : values -> exec (sem_tuple (sc_in_s o)) :=
+(* FUN: Convierte los argumentos a los tipos de la firma *)
+(* Exactamente sem_tuple_of_values:
+ * - Revisa el largo de los argumentos
+ * - Revisa que los tipos de los argumentos sean correctos
+ * - Ok si todo es correcto, sino error *)
+Definition sem_syscall_cast o : values -> exec (sem_tuple (sc_in_s o`)) :=
   sem_tuple_of_values (sc_in_s o).
+
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
 (* TODO For now, syscalls always return bytes. We should generalize the
    writeback to return other stuff. *)
+
+(* SEMANTICA: La semántica de RandomBytes *)
 Definition exec_getrandom_s_core
   (args : pointer * pointer) : itree E (seq u8) :=
   trigger (Rnd (wunsigned args.2)).
 
+(* SEMANTICA (importante): La semántica de todas las syscalls: RandomBytes, ... 
+                           Notar que su tipo de retorno es bytes *)
 Definition sem_syscall o :
   sem_tuple (sc_in_s o) ->
   itree E (seq u8) :=
   match o with
   | RandomBytes _ _ => exec_getrandom_s_core
-  | ExternFun name args rets =>
-      fun scs m => collect_args (map eval_atype (map atype_to_reg args))
-        (fun vargs =>
-           let sd := extern_call scs name vargs in
-           Let t := vals_to_tuple (map eval_atype (map atype_to_reg rets)) sd.2 in
-           ok (sd.1, m, t))
+  | ExternFun name args rets => fun _ => trigger (Err ErrNotImplemented)
   end.
 Arguments sem_syscall : clear implicits.
 
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+
 (* Writeback *)
+
+(* Escribe los bytes generados dentro de la memoria en la dirección especificada
+   para el caso de RandomBytes. *)
 Definition exec_getrandom_s_store
   (m : mem)
   (args : pointer * pointer)
@@ -224,6 +249,7 @@ Definition exec_getrandom_s_store
   Let m' := fill_mem m args.1 bytes in
   ok (m', args.1).
 
+(* Aplica la escritura en memoria para cada syscall. *)
 Definition sem_syscall_store o :
   mem ->
   sem_tuple (sc_in_s o) ->
@@ -231,21 +257,34 @@ Definition sem_syscall_store o :
   exec (mem * sem_tuple (sc_out_s o)) :=
   match o with
   | RandomBytes _ _ => exec_getrandom_s_store
+  | ExternFun name args rets => fun _ _ _ => trigger (Err ErrNotImplemented)
   end.
 Arguments sem_syscall_store : clear implicits.
 
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+
+(* SEMANTICA (importante): Ejecución completa de una syscall en el nivel Stack:
+ * - Convierte argumentos (cast)
+ * - Ejecuta la syscall pura
+ * - Realiza el writeback a memoria y retorna la nueva memoria junto a los valores *)
 Definition exec_syscall_s m o vs : itree E (mem * values) :=
   args <- iresult (sem_syscall_cast o vs);;
   bytes <- sem_syscall o args;;
   '(m', t) <- iresult (sem_syscall_store o m args bytes);;
   Ret (m', list_ltuple t).
 
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+
+(* LEMA: Si dos listas de argumentos son similares (values_uincl) y puedo
+         convertir la primera a la firma de entrada de la syscall, entonces 
+         puedo convertir la segunda a la misma firma de entrada. *)
 Lemma sem_syscall_castP o vargs vargs' t :
   values_uincl vargs vargs' ->
   sem_syscall_cast o vargs = ok t ->
   sem_syscall_cast o vargs' = ok t.
 Proof. exact: vuincl_sopn (syscall_sig_s_noarr o). Qed.
 
+(* TODO: ESTE LEMA NO SE USA EN NINGUN LADO ??? *)
 Lemma sem_syscall_castE ws n vs args :
   sem_syscall_cast (RandomBytes ws n) vs = ok args ->
   exists v1 v2,
@@ -258,6 +297,8 @@ case: vs => [|v1 [|v2 [|??]]] /=; t_xrbindP => //.
 by move=> w1 hw1 w2 hw2 <-; exists v1, v2.
 Qed.
 
+(* LEMA: Si la syscall escribe correctamente en memoria, entonces la memoria 
+        resultante sigue siendo equivalente a la memoria original.*)
 Lemma sem_syscall_storeS o m args ans r :
   sem_syscall_store o m args ans = ok r ->
   mem_equiv m r.1.
@@ -268,6 +309,8 @@ split; first exact: fill_mem_stack_stable hfill.
 exact: fill_mem_validw_eq hfill.
 Qed.
 
+(* LEMA: Si dos listas de argumentos son similares, ejecutar la syscall con
+         cualquiera de ellas produce exactamente el mismo resultado.*)
 Lemma exec_syscallPs_eq m o vargs vargs' :
   values_uincl vargs vargs' ->
   lxeutt eq (exec_syscall_s m o vargs) (exec_syscall_s m o vargs').
@@ -284,6 +327,8 @@ apply: (xrutt_bind (RR := eq)).
 by move=> [m1 t] _ <-; apply: xrutt_Ret.
 Qed.
 
+(* LEMA (importante): Si dos listas de argumentos son compatibles, ejecutar la 
+                      syscall con ellas produce resultados bisimilares.*)
 Lemma exec_syscallPs m o vargs vargs' :
   values_uincl vargs vargs' ->
   lxeutt sc_res_uincl
@@ -295,6 +340,8 @@ apply: xrutt_weaken_v3; last exact: exec_syscallPs_eq u.
 by move=> [??] _ <-.
 Qed.
 
+(* LEMA (importante): Al ejecutar la syscall, la memoria resultante sigue siendo
+                      equivalente a la memoria original.*)
 Lemma exec_syscallSs m o vargs :
   lutt_eT
     (fun '(m', _) => mem_equiv m m')
@@ -312,6 +359,10 @@ Qed.
 
 End StackSyscall.
 
+(* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =  *)
+(* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =  *)
+(* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =  *)
+
 Arguments sem_syscall {pd} o _.
 Arguments sem_syscall_store {pd} o _ _ _.
 
@@ -323,6 +374,11 @@ Context
 
 Notation E := (ErrEvent +' RndEvent).
 
+
+(* LEMA (super mega importante):
+   exec_syscall_u y exec_syscall_s son bisimilares bajo la relación que vincula
+   el arreglo producido en el nivel fuente con su representación almacenada en 
+   memoria en el nivel stack. *)
 Lemma exec_getrandom_u_s m1 m2 ws n v p :
   0 <= arr_size ws n < wbase Uptr ->
   (forall ag bs a,

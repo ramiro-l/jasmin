@@ -40,20 +40,12 @@ Definition syscall_sig_u (o : syscall_t) : syscall_sig_t :=
 
 (* After stack alloc ie sprog *)
 
-(* Traduccion de un atype a aquello que realmente viaja en un registro.
-   Post stack-alloc un array ya es un puntero a su zona de stack, asi que
-   se materializa en un registro como un puntero (aword Uptr).
-   El resto de los tipos escalares viajan tal cual. *)
-Definition atype_to_reg {pd:PointerData} (t : atype) : atype :=
-  match t with
-  | aarr _ _ => aword Uptr
-  | t        => t
-  end.
+(* Los arrays se representan como punteros después de stack allocation. *)
+Definition atype_to_reg {pd : PointerData} (t : atype) :=
+  if t is aarr _ _ then aword Uptr else t.
 
 Definition syscall_sig_s {pd:PointerData} (o:syscall_t) : syscall_sig_t := 
   match o with
   | RandomBytes _ _ => {| scs_tin := [::aword Uptr; aword Uptr]; scs_tout := [::aword Uptr] |}
-  | ExternFun _ args rets =>
-      {| scs_tin := map atype_to_reg args;
-         scs_tout := map atype_to_reg rets |}
+  | ExternFun _ args rets => {| scs_tin := map atype_to_reg args; scs_tout := map atype_to_reg rets |}
   end.
