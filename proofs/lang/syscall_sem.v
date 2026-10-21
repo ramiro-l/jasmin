@@ -17,12 +17,27 @@ Local Open Scope Z_scope.
 Import MonadNotation ITreeNotations.
 Local Open Scope monad_scope.
 
+#[global] Instance with_RndEvent_RndExt :
+  with_RndEvent (RndEvent +' ExtEvent) :=
+  fun T e => inl1 e.
+
+#[global] Instance with_ExtEvent_RndExt :
+  with_ExtEvent (RndEvent +' ExtEvent) :=
+  fun T e => inr1 e.
+
 #[global] Instance with_RndEventE
   {E E0 : Type -> Type}
   {wE : with_Error E E0}
   {rE : with_RndEvent E0}
   : with_RndEvent E :=
   fun T e => mfun2 (inr1 (rE T e)).
+
+#[global] Instance with_ExtEventE
+  {E E0 : Type -> Type}
+  {wE : with_Error E E0}
+  {eE : with_ExtEvent E0}
+  : with_ExtEvent E :=
+  fun T e => mfun2 (inr1 (eE T e)).
 
 (* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =  *)
 (* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =  *)
@@ -36,7 +51,7 @@ Context
   {pd: PointerData}
 .
 
-Notation E := (ErrEvent +' RndEvent).
+Notation E := (ErrEvent +' (RndEvent +' ExtEvent)).
 
 Implicit Types
   (len : Z)
@@ -180,7 +195,7 @@ Context
   {pd : PointerData}
 .
 
-Notation E := (ErrEvent +' RndEvent).
+Notation E := (ErrEvent +' (RndEvent +' ExtEvent)).
 
 Implicit Types
   (o : syscall_t)
@@ -372,7 +387,7 @@ Context
   {pd : PointerData}
 .
 
-Notation E := (ErrEvent +' RndEvent).
+Notation E := (ErrEvent +' (RndEvent +' ExtEvent)).
 
 
 (* LEMA (super mega importante):

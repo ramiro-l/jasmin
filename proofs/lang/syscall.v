@@ -22,6 +22,11 @@ Variant RndEvent : Type -> Type :=
 
 Notation with_RndEvent E := (RndEvent -< E).
 
+Variant ExtEvent : Type -> Type :=
+| Ext : string -> values -> ExtEvent values.
+
+Notation with_ExtEvent E := (ExtEvent -< E).
+
 (* -------------------------------------------------------------------- *)
 (* For typing                                                           *)
 
