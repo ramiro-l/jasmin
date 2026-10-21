@@ -51,7 +51,9 @@ Context
   {pd: PointerData}
 .
 
-Notation E := (ErrEvent +' (RndEvent +' ExtEvent)).
+(* External events are prepared above but are not part of the active syscall
+   universe until their semantics is defined. *)
+Notation E := (ErrEvent +' RndEvent).
 
 Implicit Types
   (len : Z)
@@ -76,16 +78,21 @@ Definition exec_syscall_u
       let len := arr_size ws n in
       vs' <- exec_getrandom_u len vs;;
       Ret (m, vs')
+  | ExternFun _ _ _ =>
+      iassert false ErrType;;
+      Ret (m, [::])
   end.
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
 (* Definimos los tipos de entrada y salida de las syscalls *)
-(* TODO: analizar más ... *)
 Definition sc_in_u o :=
-  [seq eval_atype t | t <- (syscall_sig_u o).(scs_tin)].
+  [seq eval_atype t | t <- (syscall_sig_u o).(scs_tin)]. 
+  (* map eval_atype (syscall_sig_u o).(scs_tin) *)
+
 Definition sc_out_u o :=
   [seq eval_atype t | t <- (syscall_sig_u o).(scs_tout)].
+  (* map eval_atype (syscall_sig_u o).(scs_tout) *)
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
@@ -105,20 +112,22 @@ Lemma exec_syscallPu_eutt m o vargs vargs' :
     (exec_syscall_u m o vargs)
     (exec_syscall_u m o vargs').
 Proof.
-rewrite /exec_syscall_u /exec_getrandom_u; case: o => [ws p].
-case: vargs vargs' => [|va [|? vargs]] [|va' [|? vargs']] /List_Forall2_inv //=.
-- by move=> _; rewrite !bind_throw; apply: eqit_throw.
-- move=> [+ _].
-  case ha: (to_arr _ va) => [a|e]; last first.
-  + move=> /value_uincl_to_arr_err /(_ ha) ->.
-    by rewrite !bind_throw; apply: eqit_throw.
-  move=> /val_uincl_of_val /(_ ha) [/= a' -> {}ha].
-  rewrite !bind_ret_l !bind_bind; apply: eutt_eq_bind => bs.
-  rewrite !bind_bind; apply: eutt_eq_bind => b.
-  by rewrite !bind_ret_l; apply eutt_Ret.
-- by move=> [_ /List_Forall2_inv].
-- by move=> [_ /List_Forall2_inv].
-by move=> _; rewrite !bind_throw; apply: eqit_throw.
+rewrite /exec_syscall_u; case: o => [ws p | name args rets].
+- rewrite /exec_getrandom_u.
+  case: vargs vargs' => [|va [|? vargs]] [|va' [|? vargs']] /List_Forall2_inv //=.
+  - by move=> _; rewrite !bind_throw; apply: eqit_throw.
+  - move=> [+ _].
+    case ha: (to_arr _ va) => [a|e]; last first.
+    + move=> /value_uincl_to_arr_err /(_ ha) ->.
+      by rewrite !bind_throw; apply: eqit_throw.
+    move=> /val_uincl_of_val /(_ ha) [/= a' -> {}ha].
+    rewrite !bind_ret_l !bind_bind; apply: eutt_eq_bind => bs.
+    rewrite !bind_bind; apply: eutt_eq_bind => b.
+    by rewrite !bind_ret_l; apply eutt_Ret.
+  - by move=> [_ /List_Forall2_inv].
+  - by move=> [_ /List_Forall2_inv].
+  by move=> _; rewrite !bind_throw; apply: eqit_throw.
+- move=> _; rewrite !bind_throw; apply: eqit_throw.
 Qed.
 
 (* LEMA ( importante ): Igual a `exec_syscallPu_eutt` pero con lxeutt *)
@@ -143,13 +152,15 @@ Definition mem_equiv m1 m2 := stack_stable m1 m2 /\ validw m1 =3 validw m2.
 (* LEMA ( importante ): Si ejecuto esta syscall, la memoria resultante no 
                         rompe la semántica de la memoria *)
 Lemma exec_syscallSu m o vargs :
-  lutt_eT
+  lutt_eT (* PROPIEDAD SOBRE 1 SOLO ARBOL, EN TODAS LAS HOJAS PASA (l:153)*)
     (fun '(m', _) => mem_equiv m m')
     (exec_syscall_u m o vargs).
 Proof.
-case: o => [ws p].
-apply: lutt_bind; first exact: lutt_true.
-by move=> ? _; apply/lutt_Ret'.
+case: o => [ws p | name args rets].
+- apply: lutt_bind; first exact: lutt_true.
+  by move=> ? _; apply/lutt_Ret'.
+- rewrite /exec_syscall_u /iassert /= bind_throw.
+  by apply: lutt_throw.
 Qed.
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
@@ -161,22 +172,24 @@ Lemma exec_syscall_u_typed_res m o vs :
     (fun '(_, vs') => truncate_vals (sc_out_u o) vs' = ok vs')
     (exec_syscall_u m o vs).
 Proof.
-move: o => [ws len] /=.
-case: vs => [|v vs].
-- by rewrite /exec_getrandom_u /= !bind_bind bind_throw; apply: lutt_throw.
-rewrite /exec_getrandom_u /=.
-case: vs => [|v2 vs]; last first.
-- by rewrite !bind_bind bind_throw; apply: lutt_throw.
-case: (to_arr (arr_size ws len) v) => [a|e]; last first.
-- by rewrite !bind_throw; apply: lutt_throw.
-rewrite !bind_bind bind_ret_l !bind_bind.
-apply: (lutt_bind (R := fun _ => True)); first exact: lutt_trigger.
-move=> bs _.
-rewrite !bind_bind.
-case: WArray.fill => [a'|e]; last first.
-- by rewrite !bind_throw; apply: lutt_throw.
-rewrite !bind_ret_l; apply/lutt_Ret'.
-by rewrite /truncate_val /= WArray.castK /=.
+move: o => [ws len | name args rets] /=.
+- case: vs => [|v vs].
+  - by rewrite /exec_getrandom_u /= !bind_bind bind_throw; apply: lutt_throw.
+  rewrite /exec_getrandom_u /=.
+  case: vs => [|v2 vs]; last first.
+  - by rewrite !bind_bind bind_throw; apply: lutt_throw.
+  case: (to_arr (arr_size ws len) v) => [a|e]; last first.
+  - by rewrite !bind_throw; apply: lutt_throw.
+  rewrite !bind_bind bind_ret_l !bind_bind.
+  apply: (lutt_bind (R := fun _ => True)); first exact: lutt_trigger.
+  move=> bs _.
+  rewrite !bind_bind.
+  case: WArray.fill => [a'|e]; last first.
+  - by rewrite !bind_throw; apply: lutt_throw.
+  rewrite !bind_ret_l; apply/lutt_Ret'.
+  by rewrite /truncate_val /= WArray.castK /=.
+- rewrite /exec_syscall_u /iassert /= bind_throw.
+  by apply: lutt_throw.
 Qed.
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
@@ -195,7 +208,7 @@ Context
   {pd : PointerData}
 .
 
-Notation E := (ErrEvent +' (RndEvent +' ExtEvent)).
+Notation E := (ErrEvent +' RndEvent).
 
 Implicit Types
   (o : syscall_t)
@@ -216,7 +229,10 @@ Definition sc_out_s o :=
 
 (* LEMA: Los argumentos de la syscall no son arreglos. *)
 Lemma syscall_sig_s_noarr o : all is_not_carr (sc_in_s o).
-Proof. by case: o. Qed.
+Proof.
+case: o => [ws n | name args rets] //=.
+elim: args => //= t args ih; case: t => //=; exact: ih.
+Qed.
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
@@ -226,7 +242,10 @@ Proof. by case: o. Qed.
  * - Revisa el largo de los argumentos
  * - Revisa que los tipos de los argumentos sean correctos
  * - Ok si todo es correcto, sino error *)
-Definition sem_syscall_cast o : values -> exec (sem_tuple (sc_in_s o`)) :=
+(*  sem_tuple [int, int]  ==>  N x N  *)
+(*  sem_tuple_of_values [int, bool] , [1, true]  ==>  (1, true) c (N x B) u err  *)
+(*  sem_tuple_of_values [int, int ] , [1, true]  ==>  err  *)
+Definition sem_syscall_cast o : values -> exec (sem_tuple (sc_in_s o)) :=
   sem_tuple_of_values (sc_in_s o).
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
@@ -246,7 +265,7 @@ Definition sem_syscall o :
   itree E (seq u8) :=
   match o with
   | RandomBytes _ _ => exec_getrandom_s_core
-  | ExternFun name args rets => fun _ => trigger (Err ErrNotImplemented)
+  | ExternFun _ _ _ => fun _ => iassert false ErrType;; Ret [::]
   end.
 Arguments sem_syscall : clear implicits.
 
@@ -272,7 +291,7 @@ Definition sem_syscall_store o :
   exec (mem * sem_tuple (sc_out_s o)) :=
   match o with
   | RandomBytes _ _ => exec_getrandom_s_store
-  | ExternFun name args rets => fun _ _ _ => trigger (Err ErrNotImplemented)
+  | ExternFun _ _ _ => fun _ _ _ => Error ErrType
   end.
 Arguments sem_syscall_store : clear implicits.
 
@@ -322,6 +341,8 @@ case: o args r => ws n args r /=.
 rewrite /exec_getrandom_s_store; t_xrbindP => m' hfill <- /=.
 split; first exact: fill_mem_stack_stable hfill.
 exact: fill_mem_validw_eq hfill.
+all: rewrite /sem_syscall_store /=; case.
+all: move=> h; discriminate.
 Qed.
 
 (* LEMA: Si dos listas de argumentos son similares, ejecutar la syscall con
@@ -387,7 +408,7 @@ Context
   {pd : PointerData}
 .
 
-Notation E := (ErrEvent +' (RndEvent +' ExtEvent)).
+Notation E := (ErrEvent +' RndEvent).
 
 
 (* LEMA (super mega importante):
