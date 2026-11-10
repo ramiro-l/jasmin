@@ -270,7 +270,8 @@ Section ITREE.
 Context
   {E E0: Type -> Type}
   {wE: with_Error E E0}
-  {rE : with_RndEvent E0}.
+  {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}.
 
 Lemma lexec_syscall_mem_equiv m o :
   khoare (iE0 := trivial_invEvent E0) (iEr := invErrT)
@@ -329,6 +330,7 @@ Context
   {E E0: Type -> Type}
   {wE: with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {rE0 : EventRels E0}
   {rndE : RndRels2 (rE_l := rE) (rE_r := rE) (rE0 := rE0)}.
 
@@ -405,7 +407,8 @@ Qed.
 Context
   {E E0: Type -> Type}
   {wE: with_Error E E0}
-  {rE : with_RndEvent E0}.
+  {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}.
 Context (lp : lprog).
 
 Lemma mix_ilsteps_0 p1 cond ls : ~~cond ls -> mix_ilsteps p1 cond ls ≅ Ret ls.

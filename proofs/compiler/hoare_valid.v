@@ -35,6 +35,7 @@ Context
   {E E0: Type -> Type}
   {wE: with_Error E E0}
   {rndE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {iEr : InvErr}
   {iE0 : InvEvent E0}
   {pT : progT}
@@ -137,6 +138,7 @@ Context
   {E E0: Type -> Type}
   {wE: with_Error E E0}
   {rndE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
 .
 
 Context
@@ -306,6 +308,7 @@ Context
   {E E0: Type -> Type}
   {wE: with_Error E E0}
   {rndE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
 .
 
 #[local] Existing Instance trivial_invErr.

@@ -326,6 +326,7 @@ Definition PostF {T1 T2} (d1 : recCall T1) (t1: T1) (d2 : recCallK T2) (t2: T2) 
   {E E0 : Type -> Type}
   {wE : with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {rE0 : EventRels E0}
   {rndE : RndRels_refl rE0} :
   RndRels2
@@ -333,8 +334,11 @@ Definition PostF {T1 T2} (d1 : recCall T1) (t1: T1) (d2 : recCallK T2) (t2: T2) 
     (E_r := recCallK +' E) (E0_r := recCallK +' E0)
     (rE0 := relEvent_recCall).
 Proof.
-split=> T e; first exact: (RndPreRel (RndRels2 := rndE)).
-by move=> t1 t2; apply: (RndPostRel (RndRels2 := rndE)).
+constructor.
+- by move=> T e; exact: (RndPreRel (RndRels2 := rndE)).
+- by move=> T e t1 t2; apply: (RndPostRel (RndRels2 := rndE)).
+- by move=> T e; exact: (ExtPreRel (RndRels2 := rndE)).
+by move=> T e t1 t2; apply: (ExtPostRel (RndRels2 := rndE)).
 Qed.
 
 Section CMD.
@@ -343,7 +347,9 @@ Context {E_l E0_l : Type -> Type} {wE_l: with_Error E_l E0_l}
         {E_r E0_r : Type -> Type} {wE_r: with_Error E_r E0_r}
         {rE0 : EventRels2 E0_l E0_r}
         {rE_l : with_RndEvent E0_l}
+        {eE_l : with_ExtEvent E0_l}
         {rE_r : with_RndEvent E0_r}
+        {eE_r : with_ExtEvent E0_r}
         {rndE : RndRels_refl rE0}
 .
 
@@ -860,6 +866,7 @@ Context
   {E E0 : Type -> Type}
   {wE : with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {rE0 : EventRels E0}
   {rndE : RndRels_refl rE0}
 .

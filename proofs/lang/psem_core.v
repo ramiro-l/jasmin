@@ -46,11 +46,10 @@ Class semCallParams := SemCallParams
       mem ->
       syscall_t ->
       values ->
-      itree (ErrEvent +' RndEvent) (mem * values);
+      itree (ErrEvent +' (RndEvent +' ExtEvent)) (mem * values);
 
   exec_syscall_coreP : forall m o vargs vargs',
       values_uincl vargs vargs' -> (* incluido *)
-      all val_or_def_arr vargs ->
       lxeutt sc_res_uincl 
         (exec_syscall_core m o vargs)
         (exec_syscall_core m o vargs');
@@ -66,6 +65,7 @@ Context
   {E0 E : Type -> Type}
   {wE : with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
 .
 
 Definition exec_syscall
@@ -1550,6 +1550,7 @@ Context
   {wE : with_Error E E0}
   {wE' : with_Error E' E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {ep : EstateParams}
   {pT : progT}
   {scP : semCallParams}
@@ -1571,14 +1572,16 @@ Qed.
 Lemma interp_preserves_exec_syscall (F : Handler E E') m o vs :
   preservesE ErrEvent F ->
   preservesE RndEvent F ->
+  preservesE ExtEvent F ->
   eutt eq
     (interp F (exec_syscall m o vs))
     (exec_syscall m o vs).
 Proof.
-move=> err rnd; rewrite /exec_syscall interp_translate translate_to_interp /=.
+move=> err rnd ext; rewrite /exec_syscall interp_translate translate_to_interp /=.
 apply: eutt_interp; last reflexivity.
-move=> T [e|r]; first exact: err.
-exact: rnd.
+move=> T [e|[r|x]]; first exact: err.
++ exact: rnd.
+exact: ext.
 Qed.
 
 Lemma preservesE_case_inr {E1 E2 E1'} (F : Handler E1 (E1' +' E2)) :

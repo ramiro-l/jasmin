@@ -1804,6 +1804,7 @@ Section PROOF.
     {wE : with_Error E E0}
     {rE0 : EventRels E0}
     {rndE : with_RndEvent E0}
+    {eE : with_ExtEvent E0}
     {rndE_refl : RndRels_refl rE0}
   .
 

@@ -119,6 +119,7 @@ Context
   {E E0}
   {wE : with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {sem_F : sem_FunK E}.
 
 Let vrsp (p:sprog) : var := vid p.(p_extra).(sp_rsp).
@@ -251,7 +252,8 @@ Section REC.
 Context
   {E E0}
   {wE : with_Error E E0}
-  {rE : with_RndEvent E0}.
+  {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}.
 
 Definition isem_ir_rec (p : sprog) (i : instr_r) (s : estate)
   : itree (recCallK +' E) (Sv.t * estate) :=
@@ -325,6 +327,7 @@ Proof.
 rewrite /fexec_syscall interp_bind; apply: eqit_bind; last first.
 - move=> [??]; rewrite interp_ret; reflexivity.
 rewrite interp_preserves_exec_syscall; first reflexivity.
+- by apply: preservesE_sub; first exact: preservesE_case_inr.
 - by apply: preservesE_sub; first exact: preservesE_case_inr.
 by apply: preservesE_sub; first exact: preservesE_case_inr.
 Qed.

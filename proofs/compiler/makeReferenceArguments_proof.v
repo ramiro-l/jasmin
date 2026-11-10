@@ -377,6 +377,7 @@ Context
     {E E0 : Type -> Type}
     {wE : with_Error E E0}
     {rndE : with_RndEvent E0}
+    {eE : with_ExtEvent E0}
     {rE : EventRels E0}
     {rndE_refl : RndRels_refl rE}
   .
@@ -465,10 +466,10 @@ Context
       move: I.
       rewrite (esem_i_bodyP hpl) bind_ret_l hes' bind_ret_l !bind_bind /= => _.
       apply: xrutt_lutt_true_bind_l.
-      * rewrite /exec_syscall; apply/lxeutt_lrutt_RndRels_refl/xrutt_refl.
+      * rewrite /exec_syscall; apply/lxeutt_lrutt_RndRels_refl_ext/xrutt_refl.
         - by move=> T e _ _; apply: RPre_eq_refl.
         by move=> T e t1 t2 _ _ h; apply/RPost_eqI/h.
-      * exact: exec_syscall_typed_res.
+      * exact: lutt_translate (exec_syscall_u_typed_res _ _ _).
       move=> [m' vs] _ htvs <-; rewrite !bind_ret_l /upd_estate /=.
       apply: lxrutt_bind_iresult => s1' hw.
       have [|||] := make_epilogueP (vres := vs) (vm1 := vmx) elE _ hw.

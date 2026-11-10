@@ -665,6 +665,7 @@ Context
   {wE : with_Error E E0}
   {rE0 : EventRels E0}
   {rndE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {rndE_refl : RndRels_refl rE0}
 .
 
@@ -852,6 +853,7 @@ Context
   {wE : with_Error E E0}
   {rE0 : EventRels E0}
   {rndE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {rndE_refl : RndRels_refl rE0}
 .
 
@@ -859,7 +861,7 @@ Lemma it_expand_callP f :
   f \in entries ->
   wiequiv_f p1 p2 ev ev (rpreF (eS:=eq_spec)) f f (rpostF (eS:=eq_spec)).
 Proof using Hcomp rndE rndE_refl.
-  apply: (rbindP _ Hcomp) => s1 /[dup]Hs1 /it_expand_callP_aux /(_ E E0 wE rE0 rndE rndE_refl f) h _ hin.
+  apply: (rbindP _ Hcomp) => s1 /[dup]Hs1 /it_expand_callP_aux /(_ E E0 wE rE0 rndE eE rndE_refl f) h _ hin.
   apply wequiv_fun_get => fd hget.
   have hgets : Mf.get (fsigs s1) f =
     Some (map (fun=> None) (f_tyin fd), map (fun=> None) (f_tyout fd)).

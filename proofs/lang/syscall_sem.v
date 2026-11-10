@@ -3,6 +3,7 @@
    The semantics for [sprog] is defined like [Copn] or [Ccall]: evaluate and
    truncate arguments, pure computation, writeback. *)
 From mathcomp Require Import ssreflect ssrfun ssrbool seq ssralg eqtype.
+From mathcomp Require Import word_ssrZ.
 From Coq Require Import ZArith.
 
 From ITree Require Import Basics ITree ITreeFacts Exception.
@@ -11,6 +12,7 @@ Import Basics.Monads.
 Require Export utils syscall wsize word type low_memory sem_type values.
 Require Import it_sems_core_defs core_logics.
 Require Import xrutt xrutt_facts rutt_extras.
+Require Import arr_normalize.
 
 Local Open Scope Z_scope.
 
@@ -60,6 +62,132 @@ Implicit Types
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
+(* Truncado canonico de argumentos de syscalls externas.
+   Para arreglos, exigimos que todos los bytes en rango esten inicializados y
+   devolvemos la version normalizada (misma representacion FMapAVL para los
+   mismos bytes).  Asi, dos argumentos [uincl] dan el MISMO valor, y el evento
+   [Ext] es literalmente igual en los dos lados. *)
+Definition truncate_val_norm (ty : ctype) (v : value) : exec value :=
+  Let v' := truncate_val ty v in
+    if v' is Varr n a then
+      if all (WArray.is_init a) (ziota 0 n)
+      then ok (Varr (normalize a))
+      else Error ErrType
+    else ok v'.
+
+Definition truncate_vals_norm (tys : seq ctype) (vs : values) : exec values :=
+  mapM2 ErrType truncate_val_norm tys vs.
+
+Lemma get8_is_init len (a : WArray.array len) i w :
+  WArray.get8 a i = ok w -> WArray.is_init a i.
+Proof.
+  rewrite /WArray.get8 /assert.
+  case: (WArray.in_bound a i) => //=.
+  by case: (WArray.is_init a i).
+Qed.
+
+Lemma uincl_is_init len (a1 a2 : WArray.array len) i :
+  WArray.uincl a1 a2 ->
+  WArray.is_init a1 i ->
+  WArray.in_bound a1 i ->
+  WArray.is_init a2 i.
+Proof.
+  move=> hu hi hb.
+  move: hi; rewrite /WArray.is_init.
+  case hg : (Mz.get a1.(WArray.arr_data) i) => [w|] //.
+  move=> _.
+  have hg1 : WArray.get8 a1 i = ok w
+    by rewrite /WArray.get8 /assert hb /WArray.is_init hg /=.
+  have hg2 : WArray.get8 a2 i = ok w by apply: uincl_get8 hu hg1.
+  by apply: get8_is_init hg2.
+Qed.
+
+Lemma all_is_init_uincl len (a1 a2 : WArray.array len) :
+  all (WArray.is_init a1) (ziota 0 len) ->
+  WArray.uincl a1 a2 ->
+  all (WArray.is_init a2) (ziota 0 len).
+Proof.
+  move=> h1 hu; apply/allP => i hi.
+  have hb : WArray.in_bound a1 i
+    by apply/WArray.in_boundP; apply: in_ziota_bounds hi.
+  apply: uincl_is_init hu _ hb.
+  by move/allP: h1 => h1; apply: h1.
+Qed.
+
+(* Igualdad del truncado canonico para dos valores [uincl]. *)
+Lemma truncate_val_norm_eq ty v1 v2 v1' :
+  value_uincl v1 v2 ->
+  truncate_val_norm ty v1 = ok v1' ->
+  truncate_val_norm ty v2 = ok v1'.
+Proof.
+  move=> hu htr.
+  move: htr; case: ty => [| | n | ws] => htr.
+  - rewrite /truncate_val_norm in htr.
+    case htr0 : (truncate_val cbool v1) => [v0|err].
+    + rewrite htr0 in htr.
+      move: htr0 => /truncate_val_typeE [b hb hv].
+      rewrite hb in hu.
+      move: hu => /value_uinclE h2.
+      rewrite hv in htr.
+      move: htr => /= [hv1].
+      rewrite h2 -hv1.
+      by rewrite /truncate_val_norm /=.
+    + by rewrite htr0 in htr.
+  - rewrite /truncate_val_norm in htr.
+    case htr0 : (truncate_val cint v1) => [v0|err].
+    + rewrite htr0 in htr.
+      move: htr0 => /truncate_val_typeE [z hz hv].
+      rewrite hz in hu.
+      move: hu => /value_uinclE h2.
+      rewrite hv in htr.
+      move: htr => /= [hv1].
+      rewrite h2 -hv1.
+      by rewrite /truncate_val_norm /=.
+    + by rewrite htr0 in htr.
+  - rewrite /truncate_val_norm in htr.
+    case htr0 : (truncate_val (carr n) v1) => [v0|err].
+    + rewrite htr0 in htr.
+      move: htr0 => /truncate_val_typeE [a ha hv].
+      rewrite ha in hu.
+      rewrite hv in htr.
+      move: htr; rewrite /=.
+      case hdef : (all (WArray.is_init a) (ziota 0 n)) => //.
+      move=> [<-].
+      move: hu => /value_uinclE [a2 -> hu2].
+      rewrite /truncate_val_norm /truncate_val /= WArray.castK /=.
+      have hdef2 := all_is_init_uincl hdef hu2.
+      by rewrite hdef2 /= (normalize_eq_of_uincl n a a2 hu2 hdef).
+    + by rewrite htr0 in htr.
+  - rewrite /truncate_val_norm in htr.
+    case htr0 : (truncate_val (cword ws) v1) => [v0|err].
+    + rewrite htr0 in htr.
+      move: htr0 => /truncate_val_typeE [w0 [ws' [w' [hw h1 hv]]]].
+      rewrite h1 in hu.
+      rewrite hv in htr.
+      move: htr; rewrite /= => [<-].
+      move: hu => /value_uinclE [ws2 [w2 [-> hu2]]].
+      by rewrite /truncate_val_norm /truncate_val /=
+                  (word_uincl_truncate hu2 hw) /=.
+    + by rewrite htr0 in htr.
+Qed.
+
+(* Version a nivel lista: el resultado truncado es el mismo en los dos lados. *)
+Lemma mapM2_truncate_val_norm tys vs1' vs1 vs2' :
+  truncate_vals_norm tys vs1' = ok vs1 ->
+  values_uincl vs1' vs2' ->
+  truncate_vals_norm tys vs2' = ok vs1.
+Proof.
+  rewrite /truncate_vals_norm.
+  elim: tys vs1' vs1 vs2' => [ | t tys hrec] [|v1' vs1'] //=.
+  + by move=> ? ? [<-] /List_Forall2_inv_l ->; eauto.
+  move=> vs1 vs2'; t_xrbindP => v1 htr vs2 htrs <- /List_Forall2_inv_l [v] [vs] [->] [hv hvs].
+  have hv1 : truncate_val_norm t v = ok v1 by apply: truncate_val_norm_eq hv htr.
+  rewrite hv1 /=.
+  by rewrite (hrec vs1' vs2 vs htrs hvs).
+Qed.
+
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+
 (* SEMANTICA: Definimos la semantica de RandomBytes *)
 Definition exec_getrandom_u len vs : itree E values :=
   iassert (if vs is [:: v] then is_ok (to_arr len v) else false) ErrType;;
@@ -71,7 +199,7 @@ Definition exec_getrandom_u len vs : itree E values :=
 Definition exec_externfun_u
   name (args : seq atype) (rets : seq atype) (vargs : values)
   : itree E values :=
-  vargs' <- iresult (truncate_vals [seq eval_atype t | t <- args] vargs);;
+  vargs' <- iresult (truncate_vals_norm [seq eval_atype t | t <- args] vargs);;
   vs <- trigger (Ext name vargs');;
   iresult (truncate_vals [seq eval_atype t | t <- rets] vs).
 
@@ -111,22 +239,15 @@ Definition sc_res_uincl (r1 r2 : mem * values) : Prop :=
   let '(m2, vres2) := r2 in
   m1 = m2 /\ values_uincl vres1 vres2.
 
-Definition arr_is_def (n : Z) (a : WArray.array n) : bool :=
-  all (WArray.is_init a) (ziota 0 n).
-
-Definition val_or_def_arr (v : value) : bool :=
-  if v is Varr _ a then arr_is_def a else true.
-
 (* LEMA ( importante ): Igual a `exec_syscallPu_eutt` pero con lxeutt *)
 Lemma exec_syscallPu m o vargs vargs' :
   values_uincl vargs vargs' ->
-  all val_or_def_arr vargs ->
   lxeutt sc_res_uincl
     (exec_syscall_u m o vargs)
     (exec_syscall_u m o vargs').
 Proof.
 rewrite /exec_syscall_u; case: o => [ws p | name args rets].
-- rewrite /exec_getrandom_u => + _.
+- rewrite /exec_getrandom_u => +.
   case: vargs vargs' => [|va [|? vargs]] [|va' [|? vargs']] /List_Forall2_inv //=.
   - by move=> _; rewrite !bind_throw; apply: lxrutt_throw_l.
   - move=> [+ _].
@@ -146,31 +267,24 @@ rewrite /exec_syscall_u; case: o => [ws p | name args rets].
   - by move=> [_ /List_Forall2_inv].
   - by move=> [_ /List_Forall2_inv].
   by move=> _; rewrite !bind_throw; apply: lxrutt_throw_l.
-- rewrite /exec_externfun_u => huincl hdef.
-  case htr: (truncate_vals _ vargs) => [a|e]; last first.
+- rewrite /exec_externfun_u => huincl.
+  case htr: (truncate_vals_norm _ vargs) => [a|e]; last first.
   + by rewrite /iresult /= !bind_throw; apply: lxrutt_throw_l.
-  have -> : truncate_vals [seq eval_atype t | t <- args] vargs' = ok a.
-  + admit.
-  + apply : (
-    xrutt_weaken 
-    (RR := eq) 
-    (EE1 := errcutoff (is_error (FIsoId E)))
-    (EE2 := nocutoff)
-    (REv := RPre_eq)
-    (RAns := RPost_eq)
-  ) => //.
-    - intros [m1 r1] [m2 r2] h.
-      rewrite h.
-      rewrite /sc_res_uincl.
-      split; first by [].
-      exact /values_uincl_refl.
-    - apply /xrutt_refl.
-      + intros ev h1 h2 h3.
-        exact /RPre_eq_refl.
-      + intros ev h1 h2 h3 h4 h5. 
-        exact /RPost_eqI.
-      Admitted.
-(* Qed. *)
+  have htr' : truncate_vals_norm [seq eval_atype t | t <- args] vargs' = ok a
+    by apply: mapM2_truncate_val_norm htr huincl.
+  rewrite htr' /iresult /= !bind_ret_l !bind_bind.
+  apply: (xrutt_bind (RR := values_uincl)).
+  + apply: xrutt_trigger.
+    * exact: RPre_eq_refl.
+    * by move=> t1 t2 h; rewrite (RPost_eqI h); apply: values_uincl_refl.
+  move=> vs vs' hvs.
+  case htr2: (truncate_vals _ vs) => [r|e]; last first.
+  + by rewrite /iresult /= !bind_throw; apply: lxrutt_throw_l.
+  have [r' htr2' hr] := mapM2_truncate_val htr2 hvs.
+  rewrite /truncate_vals htr2' /iresult /= !bind_ret_l.
+  apply: xrutt_Ret.
+  by split.
+Qed.
 
 (*     
             
@@ -246,7 +360,7 @@ move: o => [ws len | name args rets] /=.
   rewrite !bind_ret_l; apply/lutt_Ret'.
   by rewrite /truncate_val /= WArray.castK /=.
 - rewrite /exec_syscall_u /exec_externfun_u /=.
-  case harg: (truncate_vals [seq eval_atype t | t <- args] vs) => [vs0|e].
+  case harg: (truncate_vals_norm [seq eval_atype t | t <- args] vs) => [vs0|e].
   + rewrite /= bind_ret_l !bind_bind.
     apply: (lutt_bind (R := fun _ => True)); first exact: lutt_trigger.
     move=> raw _.
@@ -273,7 +387,7 @@ Context
   {pd : PointerData}
 .
 
-Notation E := (ErrEvent +' RndEvent).
+Notation E := (ErrEvent +' (RndEvent +' ExtEvent)).
 
 Implicit Types
   (o : syscall_t)
@@ -473,7 +587,7 @@ Context
   {pd : PointerData}
 .
 
-Notation E := (ErrEvent +' RndEvent).
+Notation E := (ErrEvent +' (RndEvent +' ExtEvent)).
 
 
 (* LEMA (super mega importante):

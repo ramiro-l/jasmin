@@ -621,7 +621,7 @@ Implicit Types
   (xm : asmmem)
 .
 
-Notation E := (ErrEvent +' RndEvent).
+Notation E := (ErrEvent +' (RndEvent +' ExtEvent)).
 
 Definition is_SysCall_r (ir : asm_i_r) : option syscall_t :=
   if ir is SysCall o then Some o else None.
@@ -699,6 +699,7 @@ Context
   {E E0}
   {wE : with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
 .
 
 Import ITreeNotations.
@@ -809,6 +810,7 @@ Context
   {E E0}
   {wE : with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
 .
 
 Import ITreeNotations.

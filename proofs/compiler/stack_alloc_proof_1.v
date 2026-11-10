@@ -3758,6 +3758,46 @@ Proof.
   by apply hvarsz.
 Qed.
 
+Lemma wf_vars_zone_sub_region_full vars x r :
+  wf_vars_zone vars (sub_region_full x r).(sr_zone).
+Proof.
+  rewrite /wf_vars_zone /sub_region_full /= /read_zone /= /read_slice /=.
+  by apply SvP.MP.subset_empty.
+Qed.
+
+Lemma alloc_extern_res_wfr_VARS_ZONE vars rmap r rmap1 r1 :
+  alloc_extern_res pmap rmap r = ok (rmap1, r1) ->
+  wfr_VARS_ZONE vars rmap ->
+  wfr_VARS_ZONE vars rmap1.
+Proof.
+  rewrite /alloc_extern_res.
+  case: r => [vi ty|x|al ws vi e|al aa ws x e|aa ws z x e] /=.
+  + by move=> [<- _].
+  + case: (is_aarr (vtype x)) => /=.
+    * t_xrbindP=> p hget [<- _] hvarsz.
+      apply wfr_VARS_ZONE_set_move => //.
+      by apply wf_vars_zone_sub_region_full.
+    * by move=> [<- _].
+  + by move=> [<- _].
+  + by move=> [<- _].
+  + by move=> [<- _].
+Qed.
+
+Lemma fmapM_alloc_extern_res_wfr_VARS_ZONE vars rmap rs rmap2 rs2 :
+  fmapM (alloc_extern_res pmap) rmap rs = ok (rmap2, rs2) ->
+  wfr_VARS_ZONE vars rmap ->
+  wfr_VARS_ZONE vars rmap2.
+Proof.
+  elim: rs rmap rmap2 rs2 => [|r rs ih] rmap rmap2 rs2.
+  + by move=> [<- _].
+  rewrite /=.
+  case E1: (alloc_extern_res pmap rmap r) => [[rmap1 r1]|e] /=; last by move=> [].
+  case E2: (fmapM (alloc_extern_res pmap) rmap1 rs) => [[rmap3 rs3]|e] /=; last by move=> [].
+  move=> [<- _] hvarsz.
+  apply: (ih rmap1 rmap3 rs3 E2).
+  by apply: (alloc_extern_res_wfr_VARS_ZONE E1).
+Qed.
+
 Lemma wfr_VARS_STATUS_set_move_status vars rv x r status :
   wf_vars_status vars status ->
   wfr_VARS_STATUS vars rv ->
@@ -3768,6 +3808,38 @@ Proof.
   rewrite get_var_status_set_move_status.
   case: eq_op => //=.
   by case: eq_op.
+Qed.
+
+Lemma alloc_extern_res_wfr_VARS_STATUS vars rmap r rmap1 r1 :
+  alloc_extern_res pmap rmap r = ok (rmap1, r1) ->
+  wfr_VARS_STATUS vars rmap ->
+  wfr_VARS_STATUS vars rmap1.
+Proof.
+  rewrite /alloc_extern_res.
+  case: r => [vi ty|x|al ws vi e|al aa ws x e|aa ws z x e] /=.
+  + by move=> [<- _].
+  + case: (is_aarr (vtype x)) => /=.
+    * t_xrbindP=> p hget [<- _] hvarss.
+      by apply wfr_VARS_STATUS_set_move_status.
+    * by move=> [<- _].
+  + by move=> [<- _].
+  + by move=> [<- _].
+  + by move=> [<- _].
+Qed.
+
+Lemma fmapM_alloc_extern_res_wfr_VARS_STATUS vars rmap rs rmap2 rs2 :
+  fmapM (alloc_extern_res pmap) rmap rs = ok (rmap2, rs2) ->
+  wfr_VARS_STATUS vars rmap ->
+  wfr_VARS_STATUS vars rmap2.
+Proof.
+  elim: rs rmap rmap2 rs2 => [|r rs ih] rmap rmap2 rs2.
+  + by move=> [<- _].
+  rewrite /=.
+  case E1: (alloc_extern_res pmap rmap r) => [[rmap1 r1]|e] /=; last by move=> [].
+  case E2: (fmapM (alloc_extern_res pmap) rmap1 rs) => [[rmap3 rs3]|e] /=; last by move=> [].
+  move=> [<- _] hvarss.
+  apply: (ih rmap1 rmap3 rs3 E2).
+  by apply: (alloc_extern_res_wfr_VARS_STATUS E1).
 Qed.
 
 Lemma wfr_VAL_set_move rmap vme s1 s2 x sr status v :
@@ -7073,14 +7145,17 @@ Lemma wfr_VARS_ZONE_alloc_syscall ii rmap rs o es rmap2 c vars :
   wfr_VARS_ZONE vars rmap2.
 Proof.
   rewrite /alloc_syscall => /add_iinfoP.
-  case: o => [ws len].
-  t_xrbindP=> _ _.
-  case: rs => // -[] // x [] //.
-  case: es => // -[] // g [] //.
-  t_xrbindP=> _ _ _ _ srg /get_sub_regionP hsrg _ /set_clearP [_ ->] <- _.
+  case: o => [ws len | name args rets].
+  + t_xrbindP=> _ _.
+    case: rs => // -[] // x [] //.
+    case: es => // -[] // g [] //.
+    t_xrbindP=> _ _ _ _ srg /get_sub_regionP hsrg _ /set_clearP [_ ->] <- _.
+    move=> hvarsz1.
+    apply wfr_VARS_ZONE_set_move => //.
+    by apply (hvarsz1 _ _ hsrg).
+  t_xrbindP=> es' hmap [rmap' rs'] hfmap [<- _].
   move=> hvarsz1.
-  apply wfr_VARS_ZONE_set_move => //.
-  by apply (hvarsz1 _ _ hsrg).
+  by apply: (fmapM_alloc_extern_res_wfr_VARS_ZONE hfmap hvarsz1).
 Qed.
 
 Lemma wfr_VARS_STATUS_alloc_syscall ii rmap rs o es rmap2 c vars :
@@ -7090,15 +7165,18 @@ Lemma wfr_VARS_STATUS_alloc_syscall ii rmap rs o es rmap2 c vars :
   wfr_VARS_STATUS vars rmap2.
 Proof.
   rewrite /alloc_syscall => /add_iinfoP.
-  case: o => [ws len].
-  t_xrbindP=> _ _.
-  case: rs => // -[] // x [] //.
-  case: es => // -[] // g [] //.
-  t_xrbindP=> _ _ _ _ srg /get_sub_regionP hsrg _ /set_clearP [_ ->] <- _.
-  move=> hvarsz1 hvarss1 /=.
-  apply wfr_VARS_STATUS_set_move_status => //.
-  apply wfr_VARS_STATUS_set_clear_status => //.
-  by apply (hvarsz1 _ _ hsrg).
+  case: o => [ws len | name args rets].
+  + t_xrbindP=> _ _.
+    case: rs => // -[] // x [] //.
+    case: es => // -[] // g [] //.
+    t_xrbindP=> _ _ _ _ srg /get_sub_regionP hsrg _ /set_clearP [_ ->] <- _.
+    move=> hvarsz1 hvarss1 /=.
+    apply wfr_VARS_STATUS_set_move_status => //.
+    apply wfr_VARS_STATUS_set_clear_status => //.
+    by apply (hvarsz1 _ _ hsrg).
+  t_xrbindP=> es' hmap [rmap' rs'] hfmap [<- _].
+  move=> hvarsz1 hvarss1.
+  by apply: (fmapM_alloc_extern_res_wfr_VARS_STATUS hfmap hvarss1).
 Qed.
 
 End WITH_PARAMS.

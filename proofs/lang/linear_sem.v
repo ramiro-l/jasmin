@@ -259,7 +259,8 @@ Section SMALL_STEP.
 Context
   {E E0}
   {wE : with_Error E E0}
-  {rE : with_RndEvent E0}.
+  {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}.
 
 Import ITreeNotations.
 #[local] Open Scope itree_scope.
@@ -368,7 +369,8 @@ Import ITreeNotations.
 Context
   {E E0}
   {wE : with_Error E E0}
-  {rE : with_RndEvent E0}.
+  {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}.
 
 Definition is_call (s : lstate) :=
   if find_instr s is Some i then

@@ -437,6 +437,7 @@ Context
   {sem_F : sem_Fun E}
   {wE: with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {iE0 : InvEvent E0}
   {iEr : InvErr}.
 
@@ -831,7 +832,8 @@ Context
   {E E0: Type -> Type}
   {sem_F : sem_Fun E}
   {wE: with_Error E E0}
-  {rE : with_RndEvent E0}.
+  {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}.
 
 Context (p : prog) (ev: extra_val_t).
 
@@ -860,6 +862,7 @@ Context
   {E E0: Type -> Type}
   {wE: with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {iE0 : InvEvent E0}
   {iEr : InvErr}.
 
@@ -939,6 +942,7 @@ Context
   {sem_F : sem_Fun E}
   {wE: with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {iE0 : InvEvent E0}.
 
 Context (p : prog) (ev: extra_val_t).
@@ -1043,6 +1047,7 @@ Context
   {E E0: Type -> Type}
   {wE: with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {iE0 : InvEvent E0}.
 
 Context (p : prog) (ev: extra_val_t) (spec : HoareSpec).
@@ -1107,7 +1112,8 @@ Context
   {E E0: Type -> Type}
   {sem_F : sem_Fun E}
   {wE: with_Error E E0}
-  {rE : with_RndEvent E0}.
+  {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}.
 
 Context (p : prog) (ev : extra_val_t).
 

@@ -217,9 +217,11 @@ Class RndRels2
   {E_l E0_l : Type -> Type}
   {wE_l : with_Error E_l E0_l}
   {rE_l : with_RndEvent E0_l}
+  {eE_l : with_ExtEvent E0_l}
   {E_r E0_r : Type -> Type}
   {wE_r : with_Error E_r E0_r}
   {rE_r : with_RndEvent E0_r}
+  {eE_r : with_ExtEvent E0_r}
   {rE0 : EventRels2 E0_l E0_r} :=
   {
     RndPreRel :
@@ -228,6 +230,13 @@ Class RndRels2
     RndPostRel :
       forall T (e : RndEvent T) (t1 t2 : T),
         EPostRel0_ (rE_l T e) t1 (rE_r T e) t2 ->
+        t1 = t2;
+    ExtPreRel :
+      forall T (e : ExtEvent T),
+        EPreRel0_ (eE_l T e) (eE_r T e);
+    ExtPostRel :
+      forall T (e : ExtEvent T) (t1 t2 : T),
+        EPostRel0_ (eE_l T e) t1 (eE_r T e) t2 ->
         t1 = t2
   }.
 
@@ -564,6 +573,7 @@ Section WEQUIV_CORE.
 Context {E E0 : Type -> Type} {sem_F1 : sem_Fun1 E} {sem_F2 : sem_Fun2 E}
     {wE: with_Error E E0}
     {rE : with_RndEvent E0}
+    {eE : with_ExtEvent E0}
     {rE0 : EventRels E0}.
 
 Context (p1 : prog1) (p2 : prog2) (ev1: extra_val_t1) (ev2 : extra_val_t2).
@@ -1904,6 +1914,7 @@ Section WEQUIV_WHOARE.
 Context {E E0 : Type -> Type} {sem_F1 : sem_Fun1 E} {sem_F2 : sem_Fun2 E}
     {wE: with_Error E E0}
     {rE : with_RndEvent E0}
+    {eE : with_ExtEvent E0}
     {iE0 : InvEvent E0}
     {rE0 : EventRels E0}
 .
@@ -1960,6 +1971,7 @@ Section WEQUIV_WRITE.
 Context {E E0 : Type -> Type} {sem_F1 : sem_Fun1 E} {sem_F2 : sem_Fun2 E}
     {wE: with_Error E E0}
     {rE : with_RndEvent E0}
+    {eE : with_ExtEvent E0}
     {rE0 : EventRels E0}
 .
 
@@ -2010,6 +2022,7 @@ Section WEQUIV_FUN.
 
 Context {E E0 : Type -> Type} {wE: with_Error E E0}
     {rE : with_RndEvent E0}
+    {eE : with_ExtEvent E0}
     {rE0 : EventRels E0}
 .
 
@@ -2194,6 +2207,7 @@ Section WEQUIV_CORE.
 Context {E E0 : Type -> Type} {sem_F1 : sem_Fun1 E} {sem_F2 : sem_Fun2 E}
     {wE: with_Error E E0}
     {rE : with_RndEvent E0}
+    {eE : with_ExtEvent E0}
     {rE0 : EventRels E0}
 .
 
@@ -2292,6 +2306,7 @@ Section WEQUIV_FUN.
 
 Context {E E0 : Type -> Type} {wE: with_Error E E0}
     {rE : with_RndEvent E0}
+    {eE : with_ExtEvent E0}
     {rE0 : EventRels E0}
 .
 
@@ -2373,9 +2388,11 @@ Context
   {E_l E0_l : Type -> Type}
   {wE_l : with_Error E_l E0_l}
   {rE_l : with_RndEvent E0_l}
+  {eE_l : with_ExtEvent E0_l}
   {E_r E0_r : Type -> Type}
   {wE_r : with_Error E_r E0_r}
   {rE_r : with_RndEvent E0_r}
+  {eE_r : with_ExtEvent E0_r}
   {rE0 : EventRels2 E0_l E0_r}
   {rndE : RndRels2 (rE0 := rE0)}
 .
@@ -2388,7 +2405,7 @@ Lemma lxeutt_lrutt_RndRels_refl {R1 R2} (RR : R1 -> R2 -> Prop)
   lxrutt EPreRel EPostRel RR
     (translate subevent t1 : itree E_l R1) (translate subevent t2 : itree E_r R2).
 Proof using rndE.
-case: rndE => RndPreRel RndPostRel.
+case: rndE => RndPreRel RndPostRel ExtPreRel_ ExtPostRel_.
 move=> h; apply: xrutt_translate h.
 - by move=> X [e|e] //= _; rewrite /errcutoff /is_error /= mid12.
 - done.
@@ -2406,16 +2423,42 @@ move: hpost; rewrite /EPostRel /= !mid12 /= => hpost.
 exact: (esym (RndPostRel _ _ _ _ hpost)).
 Qed.
 
-Definition fs_uincl_def (fs1 fs2 : fstate) : Prop :=
-  fs_uincl fs1 fs2 /\ all val_or_def_arr fs1.(fvals).
+Lemma lxeutt_lrutt_RndRels_refl_ext {R1 R2} (RR : R1 -> R2 -> Prop)
+  (t1 : itree (ErrEvent +' (RndEvent +' ExtEvent)) R1)
+  (t2 : itree (ErrEvent +' (RndEvent +' ExtEvent)) R2) :
+  lxeutt RR t1 t2 ->
+  lxrutt EPreRel EPostRel RR
+    (translate subevent t1 : itree E_l R1) (translate subevent t2 : itree E_r R2).
+Proof using rndE.
+case: rndE => RndPreRel RndPostRel ExtPreRel ExtPostRel.
+move=> h; apply: xrutt_translate h.
+- by move=> X [e|[e|e]] //= _; rewrite /errcutoff /is_error /= mid12.
+- done.
+- move=> A B e1 e2 [heq heqe]; move: e2 heqe.
+  case: B / heq => e2 /= ->.
+  case: e1 => [err | [rnd | ext]].
+  + by rewrite /EPreRel /= !mid12.
+  + by rewrite /EPreRel /= !mid12; apply: RndPreRel.
+  by rewrite /EPreRel /= !mid12; apply: ExtPreRel.
+move=> A B e1 a e2 b [heq heqe]; move: b e2 heqe.
+case: B / heq => b e2 /= ->.
+case: e1 => [err | [rnd | ext]].
+- by move=> _; clear e2; move: a b; case: A / err.
+- move=> hpost h; rewrite (UIP_refl _ _ h) /=.
+  move: hpost; rewrite /EPostRel /= !mid12 /= => hpost.
+  exact: (esym (RndPostRel _ _ _ _ hpost)).
+move=> hpost h; rewrite (UIP_refl _ _ h) /=.
+move: hpost; rewrite /EPostRel /= !mid12 /= => hpost.
+exact: (esym (ExtPostRel _ _ _ _ hpost)).
+Qed.
 
 Lemma fs_uincl_syscall o :
-  wkequiv fs_uincl_def (fexec_syscall (E:=E_l) o) (fexec_syscall (E:=E_r) o) fs_uincl.
+  wkequiv fs_uincl (fexec_syscall (E:=E_l) o) (fexec_syscall (E:=E_r) o) fs_uincl.
 Proof using rndE.
 move=> fs1 fs2 [hmem hu]; rewrite /fexec_syscall hmem.
 apply: (xrutt_bind (RR := sc_res_uincl)).
 - rewrite /exec_syscall.
-  exact/lxeutt_lrutt_RndRels_refl/exec_syscall_coreP/hu.
+  exact/lxeutt_lrutt_RndRels_refl_ext/exec_syscall_coreP/hu.
 by move=> [m vs] [m' vs'] [/= h2 h3]; apply: xrutt_Ret.
 Qed.
 
@@ -2424,7 +2467,7 @@ Lemma fs_eq_syscall o :
 Proof using rndE.
 move=> fs _ <-; rewrite /fexec_syscall.
 apply: (xrutt_bind (RR := eq)); last by move=> [m vs] _ <-; apply: xrutt_Ret.
-rewrite /exec_syscall; apply/lxeutt_lrutt_RndRels_refl/xrutt_refl.
+rewrite /exec_syscall; apply/lxeutt_lrutt_RndRels_refl_ext/xrutt_refl.
 - by move=> T ev _ _; apply: RPre_eq_refl.
 by move=> T ev t1 t2 _ _ h; apply/RPost_eqI/h.
 Qed.
@@ -2435,6 +2478,7 @@ Context
   {E E0 : Type -> Type}
   {wE : with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {rE0 : EventRels E0}
   {rndE : RndRels_refl rE0}
 .
@@ -2477,12 +2521,16 @@ Context
   {E E0 : Type -> Type}
   {wE : with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
 .
 
 #[export]
 Instance RndRels_refl_EqRels : RndRels_refl EqRels.
 Proof.
-constructor; first by move=> T e; apply: RPre_eq_refl.
+constructor.
+- by move=> T e; apply: RPre_eq_refl.
+- by move=> T e t1 t2 h; apply/(RPost_eqI (e := e))/h.
+- by move=> T e; apply: RPre_eq_refl.
 by move=> T e t1 t2 h; apply/(RPost_eqI (e := e))/h.
 Qed.
 
@@ -2503,7 +2551,9 @@ Instance RndRels2_recCall (spec : EquivSpec) :
 Proof using rndE.
 constructor.
 - by move=> T e; apply: (RndPreRel (RndRels2 := rndE)).
-by move=> T e t1 t2; apply: (RndPostRel (RndRels2 := rndE)).
+- by move=> T e t1 t2; apply: (RndPostRel (RndRels2 := rndE)).
+- by move=> T e; apply: (ExtPreRel (RndRels2 := rndE)).
+by move=> T e t1 t2; apply: (ExtPostRel (RndRels2 := rndE)).
 Qed.
 
 End RND_RELS_INSTANCES.
@@ -2608,6 +2658,7 @@ Context
   {E E0 : Type -> Type}
   {wE : with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {wsw1 wsw2 wsw3 : WithSubWord}
   {wa1 wa2 wa3 : WithAssert}
   {scP1 : semCallParams (wsw := wsw1) (pT := pT1)}

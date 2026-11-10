@@ -32,6 +32,7 @@ Record h_lowering_params
         {E E0: Type -> Type}
         {wE : with_Error E E0}
         {rndE : with_RndEvent E0}
+        {eE : with_ExtEvent E0}
         {rE : EventRels E0}
         {rndE_refl : RndRels_refl rE}
         {p : prog}
@@ -76,6 +77,7 @@ Record h_lower_addressing_params
         {E E0: Type -> Type}
         {wE : with_Error E E0}
         {rndE : with_RndEvent E0}
+        {eE : with_ExtEvent E0}
         {rE : EventRels E0}
         {rndE_refl : RndRels_refl rE}
         {fresh_reg}

@@ -699,6 +699,7 @@ Section HLIPARAMS.
 
   Lemma set_up_sp_register_ok {E E0 : Type -> Type} {wE : with_Error E E0}
     {rndE : with_RndEvent E0}
+    {eE : with_ExtEvent E0}
     ii lp sp_rsp ls r tmp ts al sz P Q :
     let: vrspi := vid sp_rsp in
     let: vrsp := v_var vrspi in
@@ -1842,6 +1843,7 @@ Context
   {E E0 : Type -> Type}
   {wE : with_Error E E0}
   {rndE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
 .
 
 Section ILSTEPS_END.
@@ -2901,8 +2903,11 @@ End ILSTEPS_END.
       (E_r := CallE +' E) (E0_r := CallE +' E0)
       (rE0 := relEvent_recCall).
   Proof using rndE_refl.
-  split=> T e; first exact: (RndPreRel (RndRels2 := rndE_refl)).
-  by move=> t1 t2; apply: (RndPostRel (RndRels2 := rndE_refl)).
+  constructor.
+  - by move=> T e; exact: (RndPreRel (RndRels2 := rndE_refl)).
+  - by move=> T e t1 t2; apply: (RndPostRel (RndRels2 := rndE_refl)).
+  - by move=> T e; exact: (ExtPreRel (RndRels2 := rndE_refl)).
+  by move=> T e t1 t2; apply: (ExtPostRel (RndRels2 := rndE_refl)).
   Qed.
 
   Section LINEAR_CMD.
@@ -3303,9 +3308,10 @@ End ILSTEPS_END.
       sem_syscall_store o m1' args ans = ok (m2', t)
       & match_mem_gen (top_stack m0) m2 m2'.
   Proof using.
-    move=> mm; case: o args t => [ws n] args t /=.
-    rewrite /exec_getrandom_s_store; t_xrbindP => m2'' hfill <- <-.
-    by have [m2' -> mm'] := match_mem_gen_fill_mem mm hfill; exists m2'.
+    move=> mm; case: o args t => [ws n args t /= | s tys rets args t /=].
+    - rewrite /exec_getrandom_s_store; t_xrbindP => m2'' hfill <- <-.
+      by have [m2' -> mm'] := match_mem_gen_fill_mem mm hfill; exists m2'.
+    by [].
   Qed.
 
   Lemma sem_syscall_store_mem_unchanged o m1 m2 args ans r1 r2 :
@@ -3313,10 +3319,11 @@ End ILSTEPS_END.
     sem_syscall_store o m2 args ans = ok r2 ->
     forall p, ~~ validw m1 Aligned p U8 -> read m2 Aligned p U8 = read r2.1 Aligned p U8.
   Proof using.
-    case: o args r1 r2 => [ws n] args r1 r2 /=.
-    rewrite /exec_getrandom_s_store; t_xrbindP => m1'' hfill1 e1 m2'' hfill2 e2.
-    subst r1 r2 => /=.
-    exact: fill_mem_mem_unchanged hfill1 hfill2.
+    case: o args r1 r2 => [ws n args r1 r2 /= | s tys rets args r1 r2 /=].
+    - rewrite /exec_getrandom_s_store; t_xrbindP => m1'' hfill1 e1 m2'' hfill2 e2.
+      subst r1 r2 => /=.
+      exact: fill_mem_mem_unchanged hfill1 hfill2.
+    by [].
   Qed.
 
   Lemma preserved_metadata_sem_syscall_store o m1 m2 args r1 r2 ans :
@@ -3382,7 +3389,7 @@ End ILSTEPS_END.
     move=> fs1 fs2 [mm uvs]; rewrite /fexec_syscall.
     apply: xrutt_bind.
     - rewrite /exec_syscall /=.
-      apply: lxeutt_lrutt_RndRels_refl.
+      apply: lxeutt_lrutt_RndRels_refl_ext.
       exact: exec_syscall_s_match_mem mm uvs.
     move=> [m1' vs1'] [m2' vs2']
       [args [ans [t [/= h1 h2 mm' hvs]]]].
@@ -3475,11 +3482,15 @@ End ILSTEPS_END.
   rewrite (step_mix_ilsteps C) //; last by simpl_size; clear; lia.
   apply: xrutt_bind; first exact: (sem_syscall_lexec_syscall _ ok_fd).
   move=> [m2 vm2] ls2 [/= mm2 hvm2 hfn2 hpc2 heqex hvw hmd hmu].
-  case: o C heqex => [ws n] C /= heqex.
-  rewrite addn1 -hpc -hpc2 -hfn -hfn2 mix_ilsteps_b0 //= tau_eutt.
-  apply: xrutt_Ret.
-  split=> //=; last by rewrite hfn2.
-  by rewrite hpc2 hpc size_cat /=  addn1.
+  case: o C heqex => [ws n C /= heqex | s tys rets C /= heqex].
+  - rewrite addn1 -hpc -hpc2 -hfn -hfn2 mix_ilsteps_b0 //= tau_eutt.
+    apply: xrutt_Ret.
+    split=> //=; last by rewrite hfn2.
+    by rewrite hpc2 hpc size_cat /= addn1.
+  - rewrite addn1 -hpc -hpc2 -hfn -hfn2 mix_ilsteps_b0 //= tau_eutt.
+    apply: xrutt_Ret.
+    split=> //=; last by rewrite hfn2.
+    by rewrite hpc2 hpc size_cat /= addn1.
   Qed.
 
   Lemma Hassert : ∀ a : assertion, Pi_r (Cassert a).
@@ -5437,6 +5448,7 @@ Qed.
     {E E0 : Type -> Type}
     {wE : with_Error E E0}
     {rndE : with_RndEvent E0}
+    {eE : with_ExtEvent E0}
     {rE0 : EventRels E0}
     {rndE_refl : RndRels_refl rE0}
   .

@@ -171,6 +171,8 @@ itrees/rutt_extras.v
 itrees/while.v
 itrees/xrutt.v
 itrees/xrutt_facts.v
+lang/arr_normalize.v
+lang/arr_normalize_example.v
 lang/core_logics.v
 lang/expr.v
 lang/expr_facts.v

@@ -193,6 +193,7 @@ Context
   {E E0 : Type -> Type}
   {wE : with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {rE0 : EventRels E0}
   {rndE : RndRels2 (rE_l := rE) (rE_r := rE) (rE0 := rE0)}.
 
@@ -252,7 +253,7 @@ Proof using rndE.
   + move=> xs sc es ii.
     apply: (wequiv_syscall_rel_eq_core _ _ (ce := checker_st_eq) (de := tt)) => // fs _ <-.
     apply: (xrutt_bind (RR := eq)).
-    + exact/lxeutt_lrutt_RndRels_refl/hsyscall.
+    + exact/lxeutt_lrutt_RndRels_refl_ext/hsyscall.
     by move=> [m vs] _ <-; apply: xrutt_Ret.
   + by move=> a ii; apply wequiv_noassert.
   + by move=> > hc1 hc2 ii; apply wequiv_if_rel_eq with checker_st_eq tt tt tt.
@@ -278,6 +279,7 @@ Context
   {E E0 : Type -> Type}
   {wE : with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {rE0 : EventRels E0}
   {rndE : RndRels2 (rE_l := rE) (rE_r := rE) (rE0 := rE0)}.
 

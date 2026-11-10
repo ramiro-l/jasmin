@@ -23,6 +23,7 @@ Context
   {E0 E : Type -> Type}
   {wE : with_Error E E0}
   {rE : with_RndEvent E0} 
+  {eE : with_ExtEvent E0}
   {ep : EstateParams}
   {spp : SemPexprParams}
   {wa: WithAssert}
@@ -157,6 +158,7 @@ Context
   {E0 E : Type -> Type}
   {wE : with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {ep : EstateParams}
   {spp : SemPexprParams}
   {wa: WithAssert}
@@ -236,6 +238,7 @@ Context
   {E0 E : Type -> Type}
   {wE : with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {ep : EstateParams}
   {spp : SemPexprParams}
   {wa: WithAssert}
@@ -478,6 +481,7 @@ Context
   {E0 E : Type -> Type}
   {wE : with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {ep : EstateParams}
   {spp : SemPexprParams}
   {wa: WithAssert}
@@ -553,6 +557,7 @@ Context
   {E0 E : Type -> Type}
   {wE : with_Error E E0}
   {rE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {ep : EstateParams}
   {spp : SemPexprParams}
   {wa: WithAssert}
@@ -563,7 +568,7 @@ Context
 (* interpreter of error events, giving us the fully interpreted
    semantics of functions *)
 Definition err_sem_fun (p : prog) (ev : extra_val_t) (fn : funname)
-    (fs : fstate) : execT (itree RndEvent) fstate :=
+    (fs : fstate) : execT (itree (RndEvent +' ExtEvent)) fstate :=
   interp_Err (isem_fun p ev fn fs).
 
 (*** Core lemmas about the definition ********************************)
@@ -619,7 +624,7 @@ Proof.
     * move=> [m vs]; rewrite interp_ret; reflexivity.
     rewrite /exec_syscall interp_translate translate_to_interp /=.
     apply: eutt_interp; last reflexivity.
-    move=> T [e|e] /=; reflexivity.
+    move=> T [e|[e|e]] /=; reflexivity.
   + move => a ii s /=.
     rewrite interp_bind; apply eqit_bind.
     + by apply interp_iresult.
@@ -762,7 +767,7 @@ Proof.
       + move=> [m vs']; rewrite interp_ret; reflexivity.
       rewrite /exec_syscall interp_translate translate_to_interp.
       apply: eutt_interp; last reflexivity.
-      move=> T [e|e] /=; reflexivity.
+      move=> T [e|[e|e]] /=; reflexivity.
     + move=> a ii s; rewrite interp_bind; apply eutt_eq_bind'.
       + by apply interp_cond_iresult.
       by move=> ?; rewrite interp_ret; reflexivity.
@@ -812,8 +817,11 @@ rewrite /fexec_syscall translate_bind.
 apply: eutt_eq_bind'; last first.
 - by move=> [??]; rewrite translate_ret; reflexivity.
 rewrite /exec_syscall -translate_cmpE.
-apply: eutt_translate; first by move=> ? [] ?; reflexivity.
-reflexivity.
+apply: eutt_translate.
+- move=> T [[err]|[e|e]];
+    rewrite /CategoryOps.cat /subevent /resum /ReSum_sum /Cat_IFun /case_
+            /fromErr /with_RndEventE /with_ExtEventE; cbn; reflexivity.
+- reflexivity.
 Qed.
 
 Lemma fexec_syscallS o fs :
@@ -842,6 +850,7 @@ Context
   {E E0 : Type -> Type}
   {wE : with_Error E E0}
   {rE : RndEvent -< E0}
+  {eE : with_ExtEvent E0}
 .
 
 Definition is_finalize (fd : fundef) (fs : fstate) : Prop :=

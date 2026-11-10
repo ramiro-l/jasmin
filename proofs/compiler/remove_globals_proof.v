@@ -98,6 +98,7 @@ Module INCL. Section INCL.
     {wE : with_Error E E0}
     {rE : EventRels E0}
     {rndE : with_RndEvent E0}
+    {eE : with_ExtEvent E0}
     {rndE_refl : RndRels_refl rE}
   .
 
@@ -739,6 +740,7 @@ Module RGP. Section PROOFS.
     {wE : with_Error E E0}
     {rE : EventRels E0}
     {rndE : with_RndEvent E0}
+    {eE : with_ExtEvent E0}
     {rndE_refl : RndRels_refl rE}
   .
 
@@ -866,6 +868,7 @@ Module RGP. Section PROOFS.
     {rE0 : EventRels E0}
     {rE0_trans : EventRels_trans rE0 rE0 rE0}
     {rndE : with_RndEvent E0}
+    {eE : with_ExtEvent E0}
     {rndE_refl : RndRels_refl rE0}.
 
   Lemma it_remove_globP P P' ev fn:

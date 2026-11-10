@@ -3534,6 +3534,7 @@ Context
   {wE : with_Error E E0}
   {rE : EventRels E0}
   {rndE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {rndE_refl : RndRels_refl rE}.
 
 Definition sa_pre fn1 fn2 fs1 fs2 :=
@@ -3716,7 +3717,7 @@ Proof using hsaparams hwf_pmap hwf_Slots rndE_refl.
         & r2.2 = [:: Vword addrg] ].
   apply: (xrutt_bind (RR := RR)).
   - rewrite /exec_syscall.
-    apply/lxeutt_lrutt_RndRels_refl/exec_getrandom_u_s => //.
+    apply/lxeutt_lrutt_RndRels_refl_ext/exec_getrandom_u_s => //.
     move=> ag bs a /to_arrI ? hfill; subst vg.
     have hwfg : wf_sub_region Slots Writable Align vme srg
         (carr (arr_size ws n))
@@ -4402,6 +4403,7 @@ Context
   {wE : with_Error E E0}
   {rE : EventRels E0}
   {rndE : with_RndEvent E0}
+  {eE : with_ExtEvent E0}
   {rndE_refl : RndRels_refl rE}.
 
 Theorem it_alloc_progP nrip nrsp data oracle_g oracle (P: uprog) (SP: sprog) fn :
