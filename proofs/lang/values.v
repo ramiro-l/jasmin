@@ -623,6 +623,13 @@ Proof.
   by move=> _ _; rewrite /truncate_val /= truncate_word_u.
 Qed.
 
+Lemma truncate_vals_idem ts vs0 vs1 :
+  truncate_vals ts vs0 = ok vs1 -> truncate_vals ts vs1 = ok vs1.
+Proof.
+move/mapM2_Forall3; elim => //= t v v' ts' vs vs' htr _ ih.
+by rewrite (truncate_val_idem htr) ih.
+Qed.
+
 Lemma subctype_truncate_val_idem ty1 ty2 v v1 v2 :
   subctype ty2 ty1 ->
   truncate_val ty1 v = ok v1 ->

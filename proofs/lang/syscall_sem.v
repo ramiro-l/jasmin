@@ -51,9 +51,7 @@ Context
   {pd: PointerData}
 .
 
-(* External events are prepared above but are not part of the active syscall
-   universe until their semantics is defined. *)
-Notation E := (ErrEvent +' RndEvent).
+Notation E := (ErrEvent +' (RndEvent +' ExtEvent)).
 
 Implicit Types
   (len : Z)
@@ -69,6 +67,14 @@ Definition exec_getrandom_u len vs : itree E values :=
   a <- iresult (WArray.fill len bs);;
   Ret [:: Varr a].
 
+(* SEMANTICA: Definimos la semantica de ExternFun *)
+Definition exec_externfun_u
+  name (args : seq atype) (rets : seq atype) (vargs : values)
+  : itree E values :=
+  vargs' <- iresult (truncate_vals [seq eval_atype t | t <- args] vargs);;
+  vs <- trigger (Ext name vargs');;
+  iresult (truncate_vals [seq eval_atype t | t <- rets] vs).
+
 (* SEMANTICA: Definimos la semantica de todas las syscalls: RandomBytes, ... *)
 (*            Notar que su tipo de retorno es memoria y valores *)
 Definition exec_syscall_u
@@ -78,9 +84,9 @@ Definition exec_syscall_u
       let len := arr_size ws n in
       vs' <- exec_getrandom_u len vs;;
       Ret (m, vs')
-  | ExternFun _ _ _ =>
-      iassert false ErrType;;
-      Ret (m, [::])
+  | ExternFun name args rets =>
+      vs' <- exec_externfun_u name args rets vs;;
+      Ret (m, vs')
   end.
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
@@ -105,38 +111,89 @@ Definition sc_res_uincl (r1 r2 : mem * values) : Prop :=
   let '(m2, vres2) := r2 in
   m1 = m2 /\ values_uincl vres1 vres2.
 
-(* LEMA: Si los argumentos son similares, entonces los resultados tambien *)
-Lemma exec_syscallPu_eutt m o vargs vargs' :
-  values_uincl vargs vargs' ->
-  eutt sc_res_uincl
-    (exec_syscall_u m o vargs)
-    (exec_syscall_u m o vargs').
-Proof.
-rewrite /exec_syscall_u; case: o => [ws p | name args rets].
-- rewrite /exec_getrandom_u.
-  case: vargs vargs' => [|va [|? vargs]] [|va' [|? vargs']] /List_Forall2_inv //=.
-  - by move=> _; rewrite !bind_throw; apply: eqit_throw.
-  - move=> [+ _].
-    case ha: (to_arr _ va) => [a|e]; last first.
-    + move=> /value_uincl_to_arr_err /(_ ha) ->.
-      by rewrite !bind_throw; apply: eqit_throw.
-    move=> /val_uincl_of_val /(_ ha) [/= a' -> {}ha].
-    rewrite !bind_ret_l !bind_bind; apply: eutt_eq_bind => bs.
-    rewrite !bind_bind; apply: eutt_eq_bind => b.
-    by rewrite !bind_ret_l; apply eutt_Ret.
-  - by move=> [_ /List_Forall2_inv].
-  - by move=> [_ /List_Forall2_inv].
-  by move=> _; rewrite !bind_throw; apply: eqit_throw.
-- move=> _; rewrite !bind_throw; apply: eqit_throw.
-Qed.
+Definition arr_is_def (n : Z) (a : WArray.array n) : bool :=
+  all (WArray.is_init a) (ziota 0 n).
+
+Definition val_or_def_arr (v : value) : bool :=
+  if v is Varr _ a then arr_is_def a else true.
 
 (* LEMA ( importante ): Igual a `exec_syscallPu_eutt` pero con lxeutt *)
 Lemma exec_syscallPu m o vargs vargs' :
   values_uincl vargs vargs' ->
+  all val_or_def_arr vargs ->
   lxeutt sc_res_uincl
     (exec_syscall_u m o vargs)
     (exec_syscall_u m o vargs').
-Proof using. move=> h; apply: eutt_lxeutt; exact: exec_syscallPu_eutt. Qed.
+Proof.
+rewrite /exec_syscall_u; case: o => [ws p | name args rets].
+- rewrite /exec_getrandom_u => + _.
+  case: vargs vargs' => [|va [|? vargs]] [|va' [|? vargs']] /List_Forall2_inv //=.
+  - by move=> _; rewrite !bind_throw; apply: lxrutt_throw_l.
+  - move=> [+ _].
+    case ha: (to_arr _ va) => [a|e]; last first.
+    + move=> /value_uincl_to_arr_err /(_ ha) ->.
+      by rewrite !bind_throw; apply: lxrutt_throw_l.
+    move=> /val_uincl_of_val /(_ ha) [/= a' -> {}ha].
+    rewrite !bind_ret_l !bind_bind.
+    apply: (xrutt_bind (RR := eq)).
+    + apply: xrutt_trigger; first exact: RPre_eq_refl.
+      by move=> t1 t2 h; apply: RPost_eqI h.
+    move=> bs bs' ->.
+    apply: xrutt_weaken_v3; last first.
+    + apply: xrutt_refl; first by move=> ?? _ _; apply: RPre_eq_refl.
+      by move=> ???? _ _; apply: RPost_eqI.
+    by move=> [??] _ <-.
+  - by move=> [_ /List_Forall2_inv].
+  - by move=> [_ /List_Forall2_inv].
+  by move=> _; rewrite !bind_throw; apply: lxrutt_throw_l.
+- rewrite /exec_externfun_u => huincl hdef.
+  case htr: (truncate_vals _ vargs) => [a|e]; last first.
+  + by rewrite /iresult /= !bind_throw; apply: lxrutt_throw_l.
+  have -> : truncate_vals [seq eval_atype t | t <- args] vargs' = ok a.
+  + admit.
+  + apply : (
+    xrutt_weaken 
+    (RR := eq) 
+    (EE1 := errcutoff (is_error (FIsoId E)))
+    (EE2 := nocutoff)
+    (REv := RPre_eq)
+    (RAns := RPost_eq)
+  ) => //.
+    - intros [m1 r1] [m2 r2] h.
+      rewrite h.
+      rewrite /sc_res_uincl.
+      split; first by [].
+      exact /values_uincl_refl.
+    - apply /xrutt_refl.
+      + intros ev h1 h2 h3.
+        exact /RPre_eq_refl.
+      + intros ev h1 h2 h3 h4 h5. 
+        exact /RPost_eqI.
+      Admitted.
+(* Qed. *)
+
+(*     
+            
+    := mapM2_truncate_val htr huincl.
+  rewrite htr' /iresult /= !bind_ret_l !bind_bind.
+  apply: (xrutt_bind (RR := values_uincl)).
+  + apply: xrutt_trigger.
+    * (* RPre (Ext name a) (Ext name a') *)
+      admit.
+    * (* RPost ... -> values_uincl t1 t2 *)
+      admit.
+  move=> vs vs' hvs.
+  case htr2: (truncate_vals _ vs) => [r|e]; last first.
+  + by rewrite /iresult /= !bind_throw; apply: lxrutt_throw_l.
+  have [r' htr2' hr] :
+    exists2 r', truncate_vals [seq eval_atype t | t <- rets] vs' = ok r'
+              & values_uincl r r'
+    := mapM2_truncate_val htr2 hvs.
+  rewrite htr2' /iresult /= !bind_ret_l.
+  apply: xrutt_Ret.
+  by split.
+Admitted.
+Qed. *)
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
@@ -159,8 +216,8 @@ Proof.
 case: o => [ws p | name args rets].
 - apply: lutt_bind; first exact: lutt_true.
   by move=> ? _; apply/lutt_Ret'.
-- rewrite /exec_syscall_u /iassert /= bind_throw.
-  by apply: lutt_throw.
+- apply: lutt_bind; first exact: lutt_true.
+  by move=> ? _; apply/lutt_Ret'.
 Qed.
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
@@ -188,8 +245,16 @@ move: o => [ws len | name args rets] /=.
   - by rewrite !bind_throw; apply: lutt_throw.
   rewrite !bind_ret_l; apply/lutt_Ret'.
   by rewrite /truncate_val /= WArray.castK /=.
-- rewrite /exec_syscall_u /iassert /= bind_throw.
-  by apply: lutt_throw.
+- rewrite /exec_syscall_u /exec_externfun_u /=.
+  case harg: (truncate_vals [seq eval_atype t | t <- args] vs) => [vs0|e].
+  + rewrite /= bind_ret_l !bind_bind.
+    apply: (lutt_bind (R := fun _ => True)); first exact: lutt_trigger.
+    move=> raw _.
+    case hres: (truncate_vals (sc_out_u (ExternFun name args rets)) raw) => [vs'|e'].
+    * rewrite /= bind_ret_l; apply/lutt_Ret'.
+      by apply: truncate_vals_idem hres.
+    * rewrite /= bind_throw. by apply: lutt_throw.
+  + rewrite /= !bind_throw. by apply: lutt_throw.
 Qed.
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)

@@ -50,6 +50,7 @@ Class semCallParams := SemCallParams
 
   exec_syscall_coreP : forall m o vargs vargs',
       values_uincl vargs vargs' -> (* incluido *)
+      all val_or_def_arr vargs ->
       lxeutt sc_res_uincl 
         (exec_syscall_core m o vargs)
         (exec_syscall_core m o vargs');

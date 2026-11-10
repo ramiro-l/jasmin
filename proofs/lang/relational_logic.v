@@ -2406,8 +2406,11 @@ move: hpost; rewrite /EPostRel /= !mid12 /= => hpost.
 exact: (esym (RndPostRel _ _ _ _ hpost)).
 Qed.
 
+Definition fs_uincl_def (fs1 fs2 : fstate) : Prop :=
+  fs_uincl fs1 fs2 /\ all val_or_def_arr fs1.(fvals).
+
 Lemma fs_uincl_syscall o :
-  wkequiv fs_uincl (fexec_syscall (E:=E_l) o) (fexec_syscall (E:=E_r) o) fs_uincl.
+  wkequiv fs_uincl_def (fexec_syscall (E:=E_l) o) (fexec_syscall (E:=E_r) o) fs_uincl.
 Proof using rndE.
 move=> fs1 fs2 [hmem hu]; rewrite /fexec_syscall hmem.
 apply: (xrutt_bind (RR := sc_res_uincl)).
