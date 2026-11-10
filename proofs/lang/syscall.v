@@ -49,6 +49,37 @@ Definition syscall_sig_u (o : syscall_t) : syscall_sig_t :=
 Definition atype_to_reg {pd : PointerData} (t : atype) :=
   if t is aarr _ _ then aword Uptr else t.
 
+(* Un atype escalar (ie sin arrays). *)
+Definition atype_noarr (t : atype) : bool :=
+  match t with
+  | aarr _ _ => false
+  | _        => true
+  end.
+
+Lemma atype_to_reg_noarr {pd : PointerData} t : atype_noarr t -> atype_to_reg t = t.
+Proof. by case: t. Qed.
+
+Lemma eval_atype_atype_to_reg {pd : PointerData} t :
+  atype_noarr t -> eval_atype (atype_to_reg t) = eval_atype t.
+Proof. by case: t. Qed.
+
+Lemma eval_atype_noarr t : atype_noarr t -> is_not_carr (eval_atype t).
+Proof. by case: t. Qed.
+
+Lemma map_atype_to_reg_noarr {pd : PointerData} ts :
+  all atype_noarr ts -> map (atype_to_reg (pd := pd)) ts = ts.
+Proof.
+elim: ts => //= t ts ih /andP [ht hts].
+by rewrite (@atype_to_reg_noarr pd) // ih.
+Qed.
+
+(* Firma escalar para las funciones externas.  Mientras no modelemos la
+   materializacion de arrays en memoria (stack-alloc) ni el writeback de un
+   array fresco, las llamadas externas quedan restringidas a firmas sin
+   arrays: en ambos niveles la semantica la rechaza con [ErrType]. *)
+Definition extern_scalar (args rets : seq atype) : bool :=
+  all atype_noarr args && all atype_noarr rets.
+
 Definition syscall_sig_s {pd:PointerData} (o:syscall_t) : syscall_sig_t := 
   match o with
   | RandomBytes _ _ => {| scs_tin := [::aword Uptr; aword Uptr]; scs_tout := [::aword Uptr] |}

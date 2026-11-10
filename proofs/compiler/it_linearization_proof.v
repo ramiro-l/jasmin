@@ -3308,10 +3308,12 @@ End ILSTEPS_END.
       sem_syscall_store o m1' args ans = ok (m2', t)
       & match_mem_gen (top_stack m0) m2 m2'.
   Proof using.
-    move=> mm; case: o args t => [ws n args t /= | s tys rets args t /=].
+    move=> mm; case: o ans args t =>
+      [ws n ans args t /= | name tys rets ans args t /=].
     - rewrite /exec_getrandom_s_store; t_xrbindP => m2'' hfill <- <-.
       by have [m2' -> mm'] := match_mem_gen_fill_mem mm hfill; exists m2'.
-    by [].
+    - move=> /ok_inj [<-] ->.
+      by exists m1'.
   Qed.
 
   Lemma sem_syscall_store_mem_unchanged o m1 m2 args ans r1 r2 :
@@ -3319,11 +3321,12 @@ End ILSTEPS_END.
     sem_syscall_store o m2 args ans = ok r2 ->
     forall p, ~~ validw m1 Aligned p U8 -> read m2 Aligned p U8 = read r2.1 Aligned p U8.
   Proof using.
-    case: o args r1 r2 => [ws n args r1 r2 /= | s tys rets args r1 r2 /=].
+    case: o ans args r1 r2 =>
+      [ws n ans args r1 r2 /= | name tys rets ans args r1 r2 /=].
     - rewrite /exec_getrandom_s_store; t_xrbindP => m1'' hfill1 e1 m2'' hfill2 e2.
       subst r1 r2 => /=.
       exact: fill_mem_mem_unchanged hfill1 hfill2.
-    by [].
+    - by move=> _ /ok_inj [<-].
   Qed.
 
   Lemma preserved_metadata_sem_syscall_store o m1 m2 args r1 r2 ans :

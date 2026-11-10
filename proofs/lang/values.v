@@ -623,6 +623,22 @@ Proof.
   by move=> _ _; rewrite /truncate_val /= truncate_word_u.
 Qed.
 
+(* Los valores que devuelve [truncate_val] son canonicos: se pueden volver a
+   interpretar con [of_val] y reconstruir con [to_val] sin cambios. *)
+Lemma truncate_val_canonical ty v v' :
+  truncate_val ty v = ok v' ->
+  exists x, of_val ty v' = ok x /\ to_val x = v'.
+Proof.
+move=> /truncate_valI; case: v' => [b [-> _] | z [-> _] | len a [-> _]
+                              | ws w [ws' [w' [hty htr hv]]] | ] /=.
+- by eexists; split.
+- by eexists; split.
+- by eexists; split => //=; rewrite WArray.castK.
+- move: hty htr hv => -> htr hv; subst.
+  by eexists; split => //=; rewrite truncate_word_u.
+by [].
+Qed.
+
 Lemma truncate_vals_idem ts vs0 vs1 :
   truncate_vals ts vs0 = ok vs1 -> truncate_vals ts vs1 = ok vs1.
 Proof.
@@ -771,6 +787,51 @@ Arguments app_sopn {A} ts _ _.
 Definition app_sopn_v tin tout (semi: sem_prod tin (exec (sem_tuple tout))) vs :=
   Let t := app_sopn _ semi vs in
   ok (list_ltuple t).
+
+(* ----------------------------------------------------------------------- *)
+(* [vals_to_tuple] es la inversa de [list_ltuple]: dada una lista de valores
+   con la forma de la tupla de tipos [ts], reconstruye la tupla tipada.
+   Falla con [type_error] si la cantidad de valores no coincide, y propaga
+   el error de [of_val] cuando algun valor no se interpreta con su tipo. *)
+
+Fixpoint vals_to_tuple (ts : seq ctype) (vs : values) : exec (sem_tuple ts) :=
+  match ts as ts' return values -> exec (sem_tuple ts') with
+  | [::] => fun vs => if vs is [::] then ok tt else type_error
+  | ty :: ts' => fun vs =>
+      if vs is v :: vs'
+      then Let x := of_val ty v in
+      Let xs := vals_to_tuple ts' vs' in
+      ok (add_tuple (@sem_prod_id ty x) xs)
+      else type_error
+  end vs.
+
+Lemma oto_val_sem_prod_id ty (x : sem_t ty) :
+  oto_val (@sem_prod_id ty x) = to_val x.
+Proof. by case: ty x. Qed.
+
+Lemma list_ltuple_add_tuple ty ts (x : sem_ot ty) (xs : sem_tuple ts) :
+  @list_ltuple (ty :: ts) (add_tuple x xs) = oto_val x :: @list_ltuple ts xs.
+Proof. by case: ts xs => //=; case. Qed.
+
+Lemma vals_to_tuple_truncate ts vs vs' :
+  truncate_vals ts vs = ok vs' ->
+  exists t : sem_tuple ts,
+    vals_to_tuple ts vs' = ok t /\ list_ltuple t = vs'.
+Proof.
+elim: ts vs vs' => [|ty ts ih] [|v vs] [|v' vs'] //=.
+- by move=> _; exists tt.
+- by move=> h; move: h; t_xrbindP=> c hc lc hlc hn; case: hn.
+t_xrbindP=> v'' htr vs'' hts <- hv; subst vs''.
+have [x [hx htx]] := truncate_val_canonical htr.
+have [xs' [hxs hlt]] := ih _ _ hts.
+exists (add_tuple (@sem_prod_id ty x) xs'); split.
+- change (Let x0 := of_val ty v'' in
+            Let xs0 := vals_to_tuple ts vs' in
+            ok (add_tuple (@sem_prod_id ty x0) xs0) = ok (add_tuple (@sem_prod_id ty x) xs')).
+  by rewrite hx /= hxs.
+change (@list_ltuple (ty :: ts) (add_tuple (@sem_prod_id ty x) xs') = v'' :: vs').
+by rewrite list_ltuple_add_tuple hlt oto_val_sem_prod_id htx.
+Qed.
 
 Lemma app_sopn_truncate_val T l f vargs (t:T) :
   app_sopn l f vargs = ok t ->

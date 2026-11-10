@@ -153,20 +153,24 @@ Definition read_sc_vres o xm : values :=
    4. [sem_syscall_store] does not modify the stack layout. *)
 Class asm_syscall_sem := {
   store_syscall_ans :
-    syscall_t -> seq u8 -> asmmem -> exec asmmem;
+    forall o, syscall_ans o -> asmmem -> exec asmmem;
 
   store_syscall_ans_spec :
-    forall o s1 args bytes m' res,
+    forall o s1 args (bytes : syscall_ans o) m' res,
       sem_syscall_cast o (read_sc_vargs o s1) = ok args ->
       sem_syscall_store o s1.(asm_mem) args bytes = ok (m', res) ->
       exists s2,
-        [/\ store_syscall_ans o bytes s1 = ok s2
+        [/\ store_syscall_ans bytes s1 = ok s2
           , s2.(asm_mem) = m' (* TODO: equal only on valid addresses *)
-          & sem_tuple_of_values (sc_out_s o) (read_sc_vres o s2) = ok res ];
+          , sem_tuple_of_values (sc_out_s o) (read_sc_vres o s2) = ok res
+          (* The registers hold exactly the (canonical) values described by the
+             output signature, so the source-level writeback and the register
+             view coincide. *)
+          & list_ltuple res = read_sc_vres o s2 ];
 
   store_syscall_ans_preserves :
-    forall o bytes s1 s2,
-      store_syscall_ans o bytes s1 = ok s2 ->
+    forall o (bytes : syscall_ans o) s1 s2,
+      store_syscall_ans bytes s1 = ok s2 ->
       [/\ forall r, r \in callee_saved -> preserved_register r s1 s2
         , s1.(asm_rip) = s2.(asm_rip)
         & stack_stable s1.(asm_mem) s2.(asm_mem) ];
@@ -637,7 +641,7 @@ Definition next_is_SysCall (s : asm_state) : option syscall_t :=
 Definition asm_exec_syscall_core o xm : itree E asmmem :=
   args' <- iresult (sem_syscall_cast o (read_sc_vargs o xm));;
   bytes <- sem_syscall o args';;
-  iresult (store_syscall_ans o bytes xm).
+  iresult (store_syscall_ans bytes xm).
 
 Definition syscall_ans_rel o xm r xm' : Prop :=
   [/\ r.1 = xm'.(asm_mem)
@@ -658,17 +662,11 @@ rewrite hcast' bind_ret_l.
 apply: (xrutt_bind (RR := eq)); first by apply: eutt_lxeutt; reflexivity.
 move=> bytes _ <- /=.
 apply: lxrutt_bind_iresult => -[m1 t] hst.
-have [s2 [hs2 ? hvres]] := store_syscall_ans_spec hcast' hst; subst m1.
+have [s2 [hs2 ? hvres hcan]] := store_syscall_ans_spec hcast' hst; subst m1.
 have [hcs hrip _] := store_syscall_ans_preserves hs2.
 rewrite hs2; apply: xrutt_Ret.
 rewrite /syscall_ans_rel /= hrip.
-
-(* TODO this could be generic *)
-clear - hst hvres hcs.
-case: o args t hst hvres => ws len /= args t hst hvres; split=> //.
-move: hvres; rewrite /sem_tuple_of_values /read_sc_vres /=.
-case: call_reg_ret => [//|x ?] /=; t_xrbindP=> w.
-by rewrite truncate_word_u take0 /= => -[->] [->].
+by split=> //.
 Qed.
 
 Lemma asm_exec_syscall_coreS o xm :
