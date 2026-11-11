@@ -3774,7 +3774,11 @@ Proof.
   case: r => [vi ty|x|al ws vi e|al aa ws x e|aa ws z x e] /=.
   + by move=> [<- _].
   + case: (is_aarr (vtype x)) => /=.
-    * t_xrbindP=> p hget [<- _] hvarsz.
+    * rewrite /=.
+      case hget: (get_regptr pmap x) => [p|e] //=.
+      move=> heq hvarsz.
+      injection heq as h1 h2.
+      rewrite -h1.
       apply wfr_VARS_ZONE_set_move => //.
       by apply wf_vars_zone_sub_region_full.
     * by move=> [<- _].
@@ -3791,8 +3795,8 @@ Proof.
   elim: rs rmap rmap2 rs2 => [|r rs ih] rmap rmap2 rs2.
   + by move=> [<- _].
   rewrite /=.
-  case E1: (alloc_extern_res pmap rmap r) => [[rmap1 r1]|e] /=; last by move=> [].
-  case E2: (fmapM (alloc_extern_res pmap) rmap1 rs) => [[rmap3 rs3]|e] /=; last by move=> [].
+  case E1: (alloc_extern_res pmap rmap r) => [[rmap1 r1]|e] /=; last by move=> H; discriminate H.
+  case E2: (fmapM (alloc_extern_res pmap) rmap1 rs) => [[rmap3 rs3]|e] /=; last by move=> H; discriminate H.
   move=> [<- _] hvarsz.
   apply: (ih rmap1 rmap3 rs3 E2).
   by apply: (alloc_extern_res_wfr_VARS_ZONE E1).
@@ -3819,7 +3823,11 @@ Proof.
   case: r => [vi ty|x|al ws vi e|al aa ws x e|aa ws z x e] /=.
   + by move=> [<- _].
   + case: (is_aarr (vtype x)) => /=.
-    * t_xrbindP=> p hget [<- _] hvarss.
+    * rewrite /=.
+      case hget: (get_regptr pmap x) => [p|e] //=.
+      move=> heq hvarss.
+      injection heq as h1 h2.
+      rewrite -h1.
       by apply wfr_VARS_STATUS_set_move_status.
     * by move=> [<- _].
   + by move=> [<- _].
@@ -3835,8 +3843,8 @@ Proof.
   elim: rs rmap rmap2 rs2 => [|r rs ih] rmap rmap2 rs2.
   + by move=> [<- _].
   rewrite /=.
-  case E1: (alloc_extern_res pmap rmap r) => [[rmap1 r1]|e] /=; last by move=> [].
-  case E2: (fmapM (alloc_extern_res pmap) rmap1 rs) => [[rmap3 rs3]|e] /=; last by move=> [].
+  case E1: (alloc_extern_res pmap rmap r) => [[rmap1 r1]|e] /=; last by move=> H; discriminate H.
+  case E2: (fmapM (alloc_extern_res pmap) rmap1 rs) => [[rmap3 rs3]|e] /=; last by move=> H; discriminate H.
   move=> [<- _] hvarss.
   apply: (ih rmap1 rmap3 rs3 E2).
   by apply: (alloc_extern_res_wfr_VARS_STATUS E1).
@@ -7153,9 +7161,14 @@ Proof.
     move=> hvarsz1.
     apply wfr_VARS_ZONE_set_move => //.
     by apply (hvarsz1 _ _ hsrg).
-  t_xrbindP=> es' hmap [rmap' rs'] hfmap [<- _].
-  move=> hvarsz1.
-  by apply: (fmapM_alloc_extern_res_wfr_VARS_ZONE hfmap hvarsz1).
+  case: (extern_scalar args rets) => //.
+  move=> heq.
+  move: heq.
+  case hes: (alloc_es pmap rmap es args) => [es'|e] //=.
+  case halloc: (alloc_lvals pmap rmap rs rets) => [[rmap' rs']|e] //=.
+  move=> heqc hvarsz1.
+  move: heqc => /ok_inj [<- _].
+  by apply: wfr_VARS_ZONE_alloc_lvals halloc hvarsz1.
 Qed.
 
 Lemma wfr_VARS_STATUS_alloc_syscall ii rmap rs o es rmap2 c vars :
@@ -7174,9 +7187,14 @@ Proof.
     apply wfr_VARS_STATUS_set_move_status => //.
     apply wfr_VARS_STATUS_set_clear_status => //.
     by apply (hvarsz1 _ _ hsrg).
-  t_xrbindP=> es' hmap [rmap' rs'] hfmap [<- _].
-  move=> hvarsz1 hvarss1.
-  by apply: (fmapM_alloc_extern_res_wfr_VARS_STATUS hfmap hvarss1).
+  case: (extern_scalar args rets) => //.
+  move=> heq.
+  move: heq.
+  case hes: (alloc_es pmap rmap es args) => [es'|e] //=.
+  case halloc: (alloc_lvals pmap rmap rs rets) => [[rmap' rs']|e] //=.
+  move=> heqc hvarsz1 hvarss1.
+  move: heqc => /ok_inj [<- _].
+  by apply: wfr_VARS_STATUS_alloc_lvals halloc hvarsz1 hvarss1.
 Qed.
 
 End WITH_PARAMS.

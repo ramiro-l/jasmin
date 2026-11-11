@@ -11,7 +11,7 @@ Require Import psem psem_facts compiler_util.
 Require Export stack_alloc stack_alloc_proof_1.
 From Coq Require Import Utf8 Lia.
 From ITree Require ITree.
-Require xrutt xrutt_facts.
+Require xrutt xrutt_facts rutt_extras axiom_extras.
 
 Set SsrOldRewriteGoalsOrder.  (* change Set to Unset when porting the file, then remove the line when requiring MathComp >= 2.6 *)
 
@@ -3520,6 +3520,7 @@ Import seq. (* ITree shadows [map], [cat], etc. *)
 Import
   xrutt
   xrutt_facts
+  rutt_extras
 .
 Import core_logics.
 
@@ -3665,6 +3666,82 @@ Proof.
   by apply: subset_vars_wft_DEF hvs'.(vs_wf_table).(wft_def).
 Qed.
 
+Lemma truncate_vals_has_type ts vs vs' :
+  truncate_vals ts vs = ok vs' -> map type_of_val vs' = ts.
+Proof.
+  rewrite /truncate_vals.
+  elim: ts vs vs' => [|t ts ih] [|v vs] [|v' vs'] //=.
+  + t_xrbindP=> c htr lc htrs H; discriminate H.
+  t_xrbindP=> c htr lc htrs H.
+  move=> H2; subst.
+  by rewrite (truncate_val_has_type htr) (ih _ _ htrs).
+Qed.
+
+(* El cast de los argumentos solo mira la truncacion canonica. *)
+Lemma sem_syscall_cast_truncate o vargs vargs' vs2 a :
+  truncate_vals (sc_in_s o) vargs = ok vs2 ->
+  truncate_vals (sc_in_s o) vargs' = ok vs2 ->
+  sem_syscall_cast o vargs = ok a ->
+  sem_syscall_cast o vargs' = ok a.
+Proof.
+  move=> h1 h2 hcast.
+  rewrite /sem_syscall_cast in hcast.
+  have [vargs'' [htr happ]] := app_sopn_truncate_val hcast.
+  rewrite /truncate_vals in h1.
+  rewrite htr in h1.
+  have hvs : vs2 = vargs'' by move: h1 => [<-].
+  rewrite hvs in h2.
+  exact: truncate_val_app_sopn h2 happ.
+Qed.
+
+(* Para una firma externa escalar, las semanticas sin stack y con stack
+   coinciden salvo la memoria, que ninguna de las dos toca. *)
+Lemma exec_externfun_u_s m1 m2 name args rets vargs vargs' vs2 :
+  extern_scalar args rets ->
+  truncate_vals (sc_in_s (ExternFun name args rets)) vargs = ok vs2 ->
+  truncate_vals (sc_in_s (ExternFun name args rets)) vargs' = ok vs2 ->
+  lxeutt
+    (fun (r1 r2 : mem * values) =>
+       r1.1 = m1 /\ r2.1 = m2 /\ r1.2 = r2.2 /\
+       map type_of_val r1.2 = map eval_atype rets)
+    (exec_syscall_u m1 (ExternFun name args rets) vargs)
+    (exec_syscall_s m2 (ExternFun name args rets) vargs').
+Proof.
+  move=> hsc h1 h2.
+  have hscT : extern_scalar args rets = true by exact hsc.
+  have [hargs hrets] := andP hscT.
+  rewrite /exec_syscall_u /exec_syscall_s /iassert hscT /=.
+  rewrite !bind_ret_l.
+  case hcast: (sem_syscall_cast (ExternFun name args rets) vargs) => [a|e].
+  + have hcast' : sem_syscall_cast (ExternFun name args rets) vargs' = ok a
+      by apply: sem_syscall_cast_truncate h1 h2 hcast.
+    rewrite hcast' /=.
+    rewrite /sem_syscall /iassert hscT /= !bind_ret_l !bind_bind.
+    apply: (xrutt_bind (RR := eq)).
+    * apply: xrutt_trigger; first exact: RPre_eq_refl.
+      by move=> t1 t2 heq; apply: RPost_eqI heq.
+    move=> bs r2 heq; subst r2.
+    case htr: (truncate_vals (sc_out_u (ExternFun name args rets)) bs) => [vs|e] /=.
+    * have hout : sc_out_u (ExternFun name args rets) =
+                 sc_out_s (ExternFun name args rets)
+        by apply: extern_scalar_out.
+      have htrs : truncate_vals (sc_out_s (ExternFun name args rets)) bs = ok vs
+        by rewrite -hout.
+      have htrs' : truncate_vals (sc_out_s (ExternFun name args rets)) vs = ok vs
+        by apply: truncate_vals_idem htrs.
+      have [t [ht hlt]] := vals_to_tuple_truncate htrs'.
+      have hty : map type_of_val vs = map eval_atype rets.
+      + have h := truncate_vals_has_type htr.
+        by rewrite /sc_out_u /= in h.
+      rewrite htrs /= !bind_ret_l.
+      rewrite ht /= /sem_syscall_store /= !bind_ret_l.
+      apply: xrutt_Ret.
+      by do !split => //=.
+    * rewrite /iresult /= bind_throw.
+      apply: xrutt_wEl_throw.
+  + by rewrite /iresult /= bind_throw; apply: lxrutt_throw_l.
+Qed.
+
 (* TODO: in the long term, try to merge with what is proved about calls *)
 Lemma alloc_syscallP ii rmap rs o es rmap2 c table vme :
   alloc_syscall saparams pmap ii rmap rs o es = ok (rmap2, c) ->
@@ -3672,9 +3749,10 @@ Lemma alloc_syscallP ii rmap rs o es rmap2 c table vme :
     (st_sa_pre table rmap vme)
     [:: MkI ii (Csyscall rs o es)] c
     (st_sa_pre (remove_binding_lvals table rs) rmap2 vme).
-Proof using hsaparams hwf_pmap hwf_Slots rndE_refl.
+Proof using P'_globs hsaparams hwf_pmap hwf_Slots rndE_refl.
   rewrite /alloc_syscall => /add_iinfoP.
-  case: o => [ws n]; t_xrbindP=> /ZleP hlen0 /ZltP hlen.
+  case: o => [ws n | name args rets].
+  { t_xrbindP=> /ZleP hlen0 /ZltP hlen.
   case: rs => // -[] // x [] //; case: es => // -[] // g [] //.
   t_xrbindP=> pg /get_regptrP hlg px /get_regptrP hlx srg
     /get_sub_regionP hsrg {}rmap2 hrmap2 <- <-.
@@ -3820,6 +3898,84 @@ Proof using hsaparams hwf_pmap hwf_Slots rndE_refl.
   rewrite (hvalw' al p sz).
   rewrite /= in hm2 *.
   by rewrite (fill_mem_validw_eq hm2).
+  }
+  (* ExternFun *)
+  case hsc: (extern_scalar args rets) => //.
+  move=> heq.
+  move: heq.
+  case hes: (alloc_es pmap rmap es args) => [es'|e] //=.
+  case halloc: (alloc_lvals pmap rmap rs rets) => [[rmap' rs']|e] //=.
+  move=> heqc.
+  move: heqc => /ok_inj [hr hc].
+  subst rmap2 c.
+  have hscT : extern_scalar args rets = true by exact hsc.
+  have [hargs hrets] := andP hscT.
+  move=> s1 s2 [hvs hstable hext hvalw hvalw'].
+  rewrite /isem_cmd_ /= !bind_ret_r /sem_syscall /fexec_syscall /=.
+  case hsem: (sem_pexprs true gd s1 es) => [vs|e] /=.
+  + rewrite /iresult /=.
+    case hcast: (sem_syscall_cast (ExternFun name args rets) vs) => [a|e] /=.
+    * have [vs2 [htr _]] := app_sopn_truncate_val hcast.
+      have hin : sc_in_u (ExternFun name args rets) = sc_in_s (ExternFun name args rets)
+        by apply: extern_scalar_in hargs.
+      have h1 : truncate_vals (map eval_atype args) vs = ok vs2.
+      + have -> : map eval_atype args = sc_in_s (ExternFun name args rets)
+          by rewrite -hin /sc_in_u.
+        exact htr.
+      have [vs' [ok_vs' htr']] :=
+        alloc_esP hwf_Slots.(wfsl_no_overflow) hwf_Slots.(wfsl_align)
+          hwf_pmap hvs hes hsem h1.
+      have h2 : truncate_vals (sc_in_s (ExternFun name args rets)) vs' = ok vs2.
+      + rewrite -hin /sc_in_u.
+        exact htr'.
+      rewrite P'_globs ok_vs' /=.
+      apply: (xrutt_bind (RR := fun (v1 v2 : values) => v1 = vs /\ v2 = vs')).
+      + apply: xrutt_Ret; by [].
+      move=> v1 v2 [-> ->].
+      rewrite !bind_bind.
+      apply: (xrutt_bind (RR := fun (r1 r2 : mem * values) =>
+        r1.1 = emem s1 /\ r2.1 = emem s2 /\ r1.2 = r2.2 /\
+        map type_of_val r1.2 = map eval_atype rets)).
+      -- rewrite /exec_syscall.
+         apply: lxeutt_lrutt_RndRels_refl_ext.
+         apply: exec_externfun_u_s hscT htr h2.
+      move=> [m1 vs1] [m2 vs2'] /= [-> [-> [-> hty]]].
+      rewrite !bind_ret_l /upd_estate with_mem_same /=.
+      apply: lxrutt_iresult => s1' hw1.
+      rewrite with_mem_same.
+      have [s2' hw2 hvs2] :=
+        alloc_lvalsP hwf_Slots.(wfsl_no_overflow) hwf_Slots.(wfsl_disjoint)
+          hwf_Slots.(wfsl_align) hwf_pmap halloc hvs hty hw1.
+      exists s2'; first exact hw2.
+      have hvalw1 : validw mi =3 validw (emem s1').
+      + move=> x y z; rewrite (hvalw x y z).
+        exact: (write_lvals_validw hw1 x y z).
+      have hvalw2 : validw mi' =3 validw (emem s2').
+      + move=> x y z; rewrite (hvalw' x y z).
+        exact: (write_lvals_validw hw2 x y z).
+      split; first exact hvs2.
+      + apply: (stack_stable_trans hstable).
+        exact: write_lvals_stack_stable hw2.
+      + apply: (valid_state_extend_mem hwf_Slots hvs hext hvs2).
+        * move=> x y z; by rewrite -(hvalw x y z); exact: (hvalw1 x y z).
+        * move=> x y z; by rewrite -(hvalw' x y z); exact: (hvalw2 x y z).
+      + exact: hvalw1.
+      exact: hvalw2.
+    * setoid_rewrite axiom_extras.bind_ret_l_Eq.
+      rewrite /fexec_syscall.
+      rewrite /exec_syscall /exec_syscall_u /=.
+      setoid_rewrite hscT.
+      rewrite /iassert /=.
+      setoid_rewrite axiom_extras.bind_ret_l_Eq.
+      rewrite hcast /= /Exception.throw.
+      rewrite axiom_extras.bind_vis_Eq.
+      rewrite translate_vis.
+      rewrite !axiom_extras.bind_vis_Eq.
+      apply: xrutt_CutL.
+      exact: is_error_Throw.
+  + rewrite /iresult /= bind_throw.
+    apply: lxrutt_throw_l.
+  Unshelve. exact: (@_pd ep).
 Qed.
 
 Lemma it_check_cP_aux : forall c1, Pc c1.

@@ -268,17 +268,26 @@ apply: (lutt_xrutt_trans_l'
 - apply: lutt_xrutt_trans_l'; cycle -2.
   + exact: hdef.
   + exact: heq hpre.
-  + move=> T1 T2 [|[n1]]; first by left. 
-    move=> [|[n2]]; first by left.
-    move=> _ [p1 p2] //; rewrite p2; right; exists erefl.
-    simpl; f_equal.
-    dependent destruction p1; auto.    
-  + move=> T1 T2. move => [//|[n1]] r1 [//|[n2]] r2 _ _ _ [p1 p2].
+  + move=> A1 A2 e1 e2 _ h.
+    move: h.
+    case: e1 => [err|e1]; first by move=> _; left.
+    case: e2 => [err|e2]; first by [].
+    move=> h; right.
+    move: h; rewrite /EPreRel /=; case=> p1 p2.
+    rewrite p2; exists (esym p1).
+    dependent destruction p1; reflexivity.
+  + move=> A1 A2 e1 a1 e2 a2 hnc1 hnc2 _ hpe.
+    move: hnc1 hnc2 hpe.
+    case: e1 => [err|e1].
+    * move=> hnc1 _ _; move: hnc1; by rewrite /errcutoff /is_error.
+    case: e2 => [err|e2].
+    * move=> _ _ hpe; move: hpe; by rewrite /EPreRel.
+    move=> _ _ hpe; move: hpe; rewrite /EPreRel /= => -[p1 p2].
     dependent destruction p1.
     dependent destruction p2; simpl.
-    move=> /(JMeq_eq (x := r1)) <-.
+    move=> /(JMeq_eq (x := a1)) <-.
     split; auto.
-    move => h1; dependent destruction h1; auto.
+    move=> h1; dependent destruction h1; auto.
   done.
 - done.
 - done.
@@ -447,10 +456,15 @@ Definition simulating : Prop := exists sim, is_sim sim.
 
 End SIM.
 
-Notation ER := (ErrEvent +' RndEvent).
+(* The source/stack and asm semantics all live over [ErrEvent +' (RndEvent +' ExtEvent)].
+   The oracle-system layer below only models randomness, so externally-visible
+   calls are interpreted deterministically (echoing their arguments); the
+   cryptographic oracle systems of this file never invoke them. *)
+Notation ER := (ErrEvent +' (RndEvent +' ExtEvent)).
 
 #[local] Existing Instance wE.
 #[local] Existing Instance rndE.
+#[local] Existing Instance extE.
 
 Definition handleRE : Handler RndEvent RndE :=
   fun _ '(syscall.Rnd len) =>
@@ -459,6 +473,16 @@ Definition handleRE : Handler RndEvent RndE :=
 
 Definition interp_Rnd : itree RndEvent ~> itree RndE :=
   fun _ t => interp handleRE t.
+
+Definition handleRExt : Handler (RndEvent +' ExtEvent) RndE :=
+  fun _ e =>
+    match e with
+    | inl1 e => handleRE e
+    | inr1 e => match e with Ext _ vs => Ret vs end
+    end.
+
+Definition interp_RndExt : itree (RndEvent +' ExtEvent) ~> itree RndE :=
+  fun _ t => interp handleRExt t.
 
 
 Context
@@ -627,7 +651,7 @@ Definition isem_unit_res
    - Can sample randomness
    - Allows nontermination *)
 Definition OoS (o : JNo) (i : JIn o) (m : MoS) : itree RndE (JOut o * MoS) :=
-  let* ores := interp_Rnd (isem_unit_res o i m |> interp_Err) in
+  let* ores := interp_RndExt (isem_unit_res o i m |> interp_Err) in
   if ores is utils.Ok (rs, _) then Ret (rs, mS)
   else Ret ([::], mS). (* absurd *)
 
@@ -672,7 +696,7 @@ Arguments isem_asm_res : clear implicits.
    - Can sample randomness
    - Allows nontermination *)
 Definition OoT (o : JNo) (i : JIn o) (m : MoT) : itree RndE (JOut o * MoT) :=
-  let* ores := interp_Rnd (isem_asm_res o i m |> interp_Err) in
+  let* ores := interp_RndExt (isem_asm_res o i m |> interp_Err) in
   if ores is utils.Ok res then Ret res
   else Ret ([::], xmT). (* absurd *)
 

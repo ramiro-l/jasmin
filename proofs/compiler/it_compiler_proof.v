@@ -513,14 +513,17 @@ Context
   (print_linearP : forall s p, cparams.(print_linear) s p = p)
 .
 
-Notation E0 := RndEvent (only parsing).
+Notation E0 := (RndEvent +' ExtEvent) (only parsing).
 Notation E := (ErrEvent +' E0) (only parsing).
 
 #[local]
 Instance wE : with_Error E E0 := FIsoId E.
 
 #[local]
-Instance rndE : with_RndEvent E0 := fun _ e => e.
+Instance rndE : with_RndEvent E0 := with_RndEvent_RndExt.
+
+#[local]
+Instance extE : with_ExtEvent E0 := with_ExtEvent_RndExt.
 
 #[local]
 Instance rE0 : EventRels E0 := EqRels.

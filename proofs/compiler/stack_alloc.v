@@ -1699,10 +1699,19 @@ Definition alloc_syscall ii rmap rs o es :=
     | _, _ =>
       Error (stk_ierror_no_var "randombytes: invalid args or result")
     end
-  | ExternFun _ _ _ =>
-        Let es := mapM alloc_extern_arg es in
-        Let: (rmap, rs) := fmapM alloc_extern_res rmap rs in
-        ok (rmap, [:: MkI ii (Csyscall rs o es)])
+  | ExternFun _ args rets =>
+        (* Mientras no se modele la materializacion de arrays en memoria,
+           las llamadas externas soportadas son las de firma escalar.  Las
+           firmas con arrays se rechazan aca (la semantica tambien las rechaza
+           con [ErrType]).  Para las escalares reasignamos argumentos y
+           resultados con los allocators de siempre: aunque la firma no tenga
+           arrays, [rs]/[es] pueden mencionar globales, y el programa target
+           tiene [p_globs = [::]]. *)
+        if extern_scalar args rets then
+          Let es' := alloc_es rmap es args in
+          Let: (rmap, rs') := alloc_lvals rmap rs rets in
+          ok (rmap, [:: MkI ii (Csyscall rs' o es')])
+        else Error (stk_ierror_no_var "extern: array signatures are not supported")
   end.
 
 Definition is_swap_array o :=
