@@ -43,11 +43,28 @@ Definition syscall_sig_u (o : syscall_t) : syscall_sig_t :=
   | ExternFun _ args rets => {| scs_tin := args; scs_tout := rets |}
   end.
 
+(* -------------------------------------------------------------------- *)
 (* After stack alloc ie sprog *)
 
 (* Los arrays se representan como punteros después de stack allocation. *)
 Definition atype_to_reg {pd : PointerData} (t : atype) :=
   if t is aarr _ _ then aword Uptr else t.
+
+Definition syscall_sig_s {pd:PointerData} (o:syscall_t) : syscall_sig_t := 
+  match o with
+  | RandomBytes _ _ => {| scs_tin := [::aword Uptr; aword Uptr]; scs_tout := [::aword Uptr] |}
+  | ExternFun _ args rets => {| scs_tin := map atype_to_reg args; scs_tout := map atype_to_reg rets |}
+  end.
+
+(* -------------------------------------------------------------------- *)
+
+Definition syscall_ans (o : syscall_t) : Type :=
+  match o with
+  | RandomBytes _ _ => seq u8
+  | ExternFun _ _ _ => values
+  end.
+
+(* -------------------------------------------------------------------- *)
 
 (* Un atype escalar (ie sin arrays). *)
 Definition atype_noarr (t : atype) : bool :=
@@ -57,10 +74,6 @@ Definition atype_noarr (t : atype) : bool :=
   end.
 
 Lemma atype_to_reg_noarr {pd : PointerData} t : atype_noarr t -> atype_to_reg t = t.
-Proof. by case: t. Qed.
-
-Lemma eval_atype_atype_to_reg {pd : PointerData} t :
-  atype_noarr t -> eval_atype (atype_to_reg t) = eval_atype t.
 Proof. by case: t. Qed.
 
 Lemma eval_atype_noarr t : atype_noarr t -> is_not_carr (eval_atype t).
@@ -79,9 +92,3 @@ Qed.
    arrays: en ambos niveles la semantica la rechaza con [ErrType]. *)
 Definition extern_scalar (args rets : seq atype) : bool :=
   all atype_noarr args && all atype_noarr rets.
-
-Definition syscall_sig_s {pd:PointerData} (o:syscall_t) : syscall_sig_t := 
-  match o with
-  | RandomBytes _ _ => {| scs_tin := [::aword Uptr; aword Uptr]; scs_tout := [::aword Uptr] |}
-  | ExternFun _ args rets => {| scs_tin := map atype_to_reg args; scs_tout := map atype_to_reg rets |}
-  end.

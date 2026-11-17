@@ -3312,8 +3312,11 @@ End ILSTEPS_END.
       [ws n ans args t /= | name tys rets ans args t /=].
     - rewrite /exec_getrandom_s_store; t_xrbindP => m2'' hfill <- <-.
       by have [m2' -> mm'] := match_mem_gen_fill_mem mm hfill; exists m2'.
-    - move=> /ok_inj [<-] ->.
-      by exists m1'.
+    - rewrite /sem_syscall_store /= /exec_externfun_s_store.
+      t_xrbindP=> vs htr t' hvt hm ht.
+      subst m2 t.
+      exists m1'; first by rewrite htr /= hvt.
+      by [].
   Qed.
 
   Lemma sem_syscall_store_mem_unchanged o m1 m2 args ans r1 r2 :
@@ -3326,7 +3329,11 @@ End ILSTEPS_END.
     - rewrite /exec_getrandom_s_store; t_xrbindP => m1'' hfill1 e1 m2'' hfill2 e2.
       subst r1 r2 => /=.
       exact: fill_mem_mem_unchanged hfill1 hfill2.
-    - by move=> _ /ok_inj [<-].
+    - rewrite /sem_syscall_store /= /exec_externfun_s_store.
+      t_xrbindP=> vs1 htr1 t1 hvt1 h1.
+      t_xrbindP=> vs2 htr2 t2 hvt2 h2.
+      subst r1 r2.
+      done.
   Qed.
 
   Lemma preserved_metadata_sem_syscall_store o m1 m2 args r1 r2 ans :
