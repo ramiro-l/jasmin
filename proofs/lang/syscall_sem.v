@@ -584,17 +584,6 @@ Qed.
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
-Lemma truncate_vals_has_type ts vs vs' :
-  truncate_vals ts vs = ok vs' -> [seq type_of_val v | v <- vs'] = ts.
-Proof.
-  rewrite /truncate_vals.
-  elim: ts vs vs' => [|t ts ih] [|v vs] [|v' vs'] //=.
-  + t_xrbindP=> c htr lc htrs H; discriminate H.
-  t_xrbindP=> c htr lc htrs H.
-  move=> H2; subst.
-  by rewrite (truncate_val_has_type htr) (ih _ _ htrs).
-Qed.
-
 (* El cast de los argumentos solo mira la truncacion canonica. *)
 Lemma sem_syscall_cast_truncate o vargs vargs' vs2 a :
   truncate_vals (sc_in_s o) vargs = ok vs2 ->
@@ -611,6 +600,8 @@ Proof.
   rewrite hvs in h2.
   exact: truncate_val_app_sopn h2 happ.
 Qed.
+
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
 (* Para una firma escalar, las vistas de fuente y de stack coinciden. *)
 Lemma extern_scalar_in name args rets (h : all atype_noarr args) :

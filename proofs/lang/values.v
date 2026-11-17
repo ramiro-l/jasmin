@@ -605,6 +605,17 @@ Proof.
     => ->.
 Qed.
 
+Lemma truncate_vals_has_type ts vs vs' :
+  truncate_vals ts vs = ok vs' -> [seq type_of_val v | v <- vs'] = ts.
+Proof.
+  rewrite /truncate_vals.
+  elim: ts vs vs' => [|t ts ih] [|v vs] [|v' vs'] //=.
+  + t_xrbindP=> c htr lc htrs H; discriminate H.
+  t_xrbindP=> c htr lc htrs H.
+  move=> H2; subst.
+  by rewrite (truncate_val_has_type htr) (ih _ _ htrs).
+Qed.
+
 Lemma truncate_val_subctype_eq ty v v' :
   truncate_val ty v = ok v' ->
   subctype (type_of_val v) ty ->
