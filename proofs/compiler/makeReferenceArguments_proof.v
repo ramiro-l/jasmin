@@ -466,7 +466,7 @@ Context
       move: I.
       rewrite (esem_i_bodyP hpl) bind_ret_l hes' bind_ret_l !bind_bind /= => _.
       apply: xrutt_lutt_true_bind_l.
-      * rewrite /exec_syscall; apply/lxeutt_lrutt_RndRels_refl_ext/xrutt_refl.
+      * rewrite /exec_syscall; apply/lxeutt_lrutt_translate_ext/xrutt_refl.
         - by move=> T e _ _; apply: RPre_eq_refl.
         by move=> T e t1 t2 _ _ h; apply/RPost_eqI/h.
       * exact: lutt_translate (exec_syscall_u_typed_res _ _ _).

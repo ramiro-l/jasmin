@@ -3399,7 +3399,7 @@ End ILSTEPS_END.
     move=> fs1 fs2 [mm uvs]; rewrite /fexec_syscall.
     apply: xrutt_bind.
     - rewrite /exec_syscall /=.
-      apply: lxeutt_lrutt_RndRels_refl_ext.
+      apply: lxeutt_lrutt_translate_ext.
       exact: exec_syscall_s_match_mem mm uvs.
     move=> [m1' vs1'] [m2' vs2']
       [args [ans [t [/= h1 h2 mm' hvs]]]].

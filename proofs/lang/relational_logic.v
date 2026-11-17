@@ -2398,7 +2398,7 @@ Context
 .
 
 (* TODO where does this go? *)
-Lemma lxeutt_lrutt_RndRels_refl {R1 R2} (RR : R1 -> R2 -> Prop)
+Lemma lxeutt_lrutt_translate {R1 R2} (RR : R1 -> R2 -> Prop)
   (t1 : itree (ErrEvent +' RndEvent) R1)
   (t2 : itree (ErrEvent +' RndEvent) R2) :
   lxeutt RR t1 t2 ->
@@ -2423,7 +2423,7 @@ move: hpost; rewrite /EPostRel /= !mid12 /= => hpost.
 exact: (esym (RndPostRel _ _ _ _ hpost)).
 Qed.
 
-Lemma lxeutt_lrutt_RndRels_refl_ext {R1 R2} (RR : R1 -> R2 -> Prop)
+Lemma lxeutt_lrutt_translate_ext {R1 R2} (RR : R1 -> R2 -> Prop)
   (t1 : itree (ErrEvent +' (RndEvent +' ExtEvent)) R1)
   (t2 : itree (ErrEvent +' (RndEvent +' ExtEvent)) R2) :
   lxeutt RR t1 t2 ->
@@ -2458,7 +2458,7 @@ Proof using rndE.
 move=> fs1 fs2 [hmem hu]; rewrite /fexec_syscall hmem.
 apply: (xrutt_bind (RR := sc_res_uincl)).
 - rewrite /exec_syscall.
-  exact/lxeutt_lrutt_RndRels_refl_ext/exec_syscall_coreP/hu.
+  exact/lxeutt_lrutt_translate_ext/exec_syscall_coreP/hu.
 by move=> [m vs] [m' vs'] [/= h2 h3]; apply: xrutt_Ret.
 Qed.
 
@@ -2467,7 +2467,7 @@ Lemma fs_eq_syscall o :
 Proof using rndE.
 move=> fs _ <-; rewrite /fexec_syscall.
 apply: (xrutt_bind (RR := eq)); last by move=> [m vs] _ <-; apply: xrutt_Ret.
-rewrite /exec_syscall; apply/lxeutt_lrutt_RndRels_refl_ext/xrutt_refl.
+rewrite /exec_syscall; apply/lxeutt_lrutt_translate_ext/xrutt_refl.
 - by move=> T ev _ _; apply: RPre_eq_refl.
 by move=> T ev t1 t2 _ _ h; apply/RPost_eqI/h.
 Qed.

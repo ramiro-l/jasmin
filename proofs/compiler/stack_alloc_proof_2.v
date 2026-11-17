@@ -3719,7 +3719,7 @@ Proof using P'_globs hsaparams hwf_pmap hwf_Slots rndE_refl.
         & r2.2 = [:: Vword addrg] ].
   apply: (xrutt_bind (RR := RR)).
   - rewrite /exec_syscall.
-    apply/lxeutt_lrutt_RndRels_refl_ext/exec_getrandom_u_s => //.
+    apply/lxeutt_lrutt_translate_ext/exec_getrandom_u_s => //.
     move=> ag bs a /to_arrI ? hfill; subst vg.
     have hwfg : wf_sub_region Slots Writable Align vme srg
         (carr (arr_size ws n))
@@ -3863,7 +3863,7 @@ Proof using P'_globs hsaparams hwf_pmap hwf_Slots rndE_refl.
         r1.1 = emem s1 /\ r2.1 = emem s2 /\ r1.2 = r2.2 /\
         map type_of_val r1.2 = map eval_atype rets)).
       -- rewrite /exec_syscall.
-         apply: lxeutt_lrutt_RndRels_refl_ext.
+         apply: lxeutt_lrutt_translate_ext.
          apply: exec_externfun_u_s hscT h1s h2.
       move=> [m1 vs1] [m2 vs2'] /= [-> [-> [-> hty]]].
       rewrite !bind_ret_l /upd_estate with_mem_same /=.

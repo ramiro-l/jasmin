@@ -141,7 +141,8 @@ Proof.
   move=> h; rewrite /sc_in_u /syscall_sig_u /=.
   elim: args h => [|t ts ih] //=.
   move=> /andP [ht hts].
-  by rewrite (eval_atype_noarr ht) ih.
+  have ht' : is_not_carr (eval_atype t) by case: t ht.
+  by rewrite ht' ih.
 Qed.
 
 (* LEMA: Si dos listas de argumentos son similares (values_uincl) y puedo
@@ -614,14 +615,20 @@ Lemma extern_scalar_in name args rets (h : all atype_noarr args) :
   sc_in_u (ExternFun name args rets) = sc_in_s (ExternFun name args rets).
 Proof.
 rewrite /sc_in_u /sc_in_s /syscall_sig_u /syscall_sig_s /=.
-by rewrite map_atype_to_reg_noarr.
+have hmap : [seq atype_to_reg t | t <- args] = args.
+  elim: args h => [|t ts ih] //=; move=> /andP [ht hts].
+  by case: t ht => //=; rewrite ih.
+by rewrite hmap.
 Qed.
 
 Lemma extern_scalar_out name args rets (h : all atype_noarr rets) :
   sc_out_u (ExternFun name args rets) = sc_out_s (ExternFun name args rets).
 Proof.
 rewrite /sc_out_u /sc_out_s /syscall_sig_u /syscall_sig_s /=.
-by rewrite map_atype_to_reg_noarr.
+have hmap : [seq atype_to_reg t | t <- rets] = rets.
+  elim: rets h => [|t ts ih] //=; move=> /andP [ht hts].
+  by case: t ht => //=; rewrite ih.
+by rewrite hmap.
 Qed.
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)

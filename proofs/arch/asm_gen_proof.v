@@ -1701,7 +1701,7 @@ Proof using hagparams ok_p' rndE.
   case: (hloeq) => /= hmem _ _ _ _ _ _.
   rewrite hmem.
   apply: (xrutt_facts.xrutt_bind (RR := syscall_ans_rel sc (asm_m xs))).
-  - exact/lxeutt_lrutt_RndRels_refl_ext/asm_exec_syscall_coreP/uves.
+  - exact/lxeutt_lrutt_translate_ext/asm_exec_syscall_coreP/uves.
   move=> [m vs] xm' [/= hmem1 hvs hpr hrip].
   rewrite bind_ret_l.
   apply: xrutt_bind_iresult_left => ls''.

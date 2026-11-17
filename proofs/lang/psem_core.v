@@ -49,14 +49,14 @@ Class semCallParams := SemCallParams
       itree (ErrEvent +' (RndEvent +' ExtEvent)) (mem * values);
 
   exec_syscall_coreP : forall m o vargs vargs',
-      values_uincl vargs vargs' -> (* incluido *)
+      values_uincl vargs vargs' ->
       lxeutt sc_res_uincl 
         (exec_syscall_core m o vargs)
         (exec_syscall_core m o vargs');
 
   exec_syscall_coreS : forall m o vargs,
       lutt_eT
-        (fun '(m', _) => mem_equiv m m') (* no rompe sk, cosa de memoria*)
+        (fun '(m', _) => mem_equiv m m')
         (exec_syscall_core m o vargs);
 }.
 
