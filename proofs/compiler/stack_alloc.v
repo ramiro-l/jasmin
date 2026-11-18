@@ -1649,29 +1649,6 @@ Definition alloc_call (sao_caller:stk_alloc_oracle_t) rmap rs fn es :=
      Csyscall [::xp] (getrandom len) [::p, xlen]
 *)
 
-Definition alloc_extern_arg (e:pexpr) : cexec pexpr :=
-  match e with
-  | Pvar x =>
-    if is_aarr (vtype x.(gv)) then
-      Let p := get_regptr x.(gv) in
-      ok (Plvar p)
-    else ok e
-  | _ => ok e
-  end.
-
-Definition alloc_extern_res rmap (r:lval) :=
-  match r with
-  | Lvar x =>
-    if is_aarr (vtype x) then
-      Let p := get_regptr x in
-      let sr := sub_region_full x
-        (* TODO: Analizar si `r_writable := true` no es demasiado permissivo *)
-        {| r_slot := x; r_align := Uptr; r_writable := true |} in
-      ok (set_move rmap x sr Valid, Lvar p)
-    else ok (rmap, r)
-  | _ => ok (rmap, r)
-  end.
-
 Definition alloc_syscall ii rmap rs o es :=
   add_iinfo ii
   match o with

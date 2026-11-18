@@ -129,6 +129,31 @@ Definition sc_res_uincl (r1 r2 : mem * values) : Prop :=
   let '(m2, vres2) := r2 in
   m1 = m2 /\ values_uincl vres1 vres2.
 
+(* El truncado de una lista de argumentos escalares no deja arreglos. *)
+Lemma sc_in_u_extern_noarr name args rets :
+  all atype_noarr args ->
+  all is_not_carr (sc_in_u (ExternFun name args rets)).
+Proof.
+  move=> h; rewrite /sc_in_u /syscall_sig_u /=.
+  elim: args h => [|t ts ih] //=.
+  move=> /andP [ht hts].
+  have ht' : is_not_carr (eval_atype t) by case: t ht.
+  by rewrite ht' ih.
+Qed.
+
+(* Si dos listas de argumentos son similares y la primera se convierte a la
+   firma de entrada, la segunda se convierte al mismo resultado. *)
+Lemma sem_syscall_cast_uP name args rets vargs vargs' t :
+  all atype_noarr args ->
+  values_uincl vargs vargs' ->
+  sem_syscall_cast_u (ExternFun name args rets) vargs = ok t ->
+  sem_syscall_cast_u (ExternFun name args rets) vargs' = ok t.
+Proof.
+  move=> h hu hc.
+  rewrite /sem_syscall_cast_u /sem_tuple_of_values in hc *.
+  exact: vuincl_sopn (@sc_in_u_extern_noarr name args rets h) hu hc.
+Qed.
+
 (* LEMA: Si los argumentos son similares, entonces los resultados tambien *)
 (* (con [lxeutt]: si el lado fuente falla, el lado stack no hace falta que
     falle igual, por eso no se puede probar [eutt] en el caso externo) *)
@@ -172,20 +197,12 @@ case he: (extern_scalar args rets) => /=; last first.
 rewrite !bind_ret_l /=.
 have hargs : all atype_noarr args.
   by move: he; rewrite /extern_scalar => /andP [].
-have hsig : all is_not_carr (sc_in_u (ExternFun name args rets)).
-  clear he.
-  rewrite /sc_in_u /syscall_sig_u /=.
-  elim: args hargs => [|t ts ih] //=.
-  move=> /andP [ht hts].
-  have ht' : is_not_carr (eval_atype t) by case: t ht.
-  by rewrite ht' ih.
 (* Los argumentos se validan con la misma vista en los dos lados: si la
    validacion del lado izquierdo (el "mas preciso") da [a], la del derecho
    da el mismo [a] y el evento [Ext] es el mismo termino. *)
 case h1: (sem_syscall_cast_u (ExternFun name args rets) vargs) => [a1|e1] /=.
 + have h2 : sem_syscall_cast_u (ExternFun name args rets) vargs' = ok a1.
-    rewrite /sem_syscall_cast_u /sem_tuple_of_values in h1 *.
-    exact: vuincl_sopn hsig hu h1.
+    by apply: sem_syscall_cast_uP hargs hu h1.
   rewrite h2 /= !bind_ret_l /= !bind_bind.
   apply: (xrutt_bind (RR := eq)).
   * apply: xrutt_trigger; first exact: RPre_eq_refl.
@@ -370,8 +387,8 @@ Proof. exact: vuincl_sopn (syscall_sig_s_noarr o). Qed.
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
-(* TODO For now, syscalls always return bytes. We should generalize the
-   writeback to return other stuff. *)
+(* Writeback: RandomBytes escribe los bytes en memoria; ExternFun solo valida
+   la respuesta del oraculo. *)
 
 (* SEMANTICA: La semántica de RandomBytes *)
 Definition exec_getrandom_s_core
@@ -446,8 +463,8 @@ Arguments sem_syscall_store : clear implicits.
  * - Realiza el writeback a memoria y retorna la nueva memoria junto a los valores *)
 Definition exec_syscall_s m o vs : itree E (mem * values) :=
   args <- iresult (sem_syscall_cast o vs);;
-  bytes <- sem_syscall o args;;
-  '(m', t) <- iresult (sem_syscall_store o m args bytes);;
+  ans <- sem_syscall o args;;
+  '(m', t) <- iresult (sem_syscall_store o m args ans);;
   Ret (m', list_ltuple t).
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
@@ -603,25 +620,27 @@ Qed.
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
+(* Si todos los atypes son escalares, la vista stack es la identidad. *)
+Lemma map_atype_to_reg_noarr ts :
+  all atype_noarr ts -> [seq atype_to_reg t | t <- ts] = ts.
+Proof.
+elim: ts => [|t ts ih] //=; move=> /andP [ht hts].
+by case: t ht => //=; rewrite ih.
+Qed.
+
 (* Para una firma escalar, las vistas de fuente y de stack coinciden. *)
 Lemma extern_scalar_in name args rets (h : all atype_noarr args) :
   sc_in_u (ExternFun name args rets) = sc_in_s (ExternFun name args rets).
 Proof.
 rewrite /sc_in_u /sc_in_s /syscall_sig_u /syscall_sig_s /=.
-have hmap : [seq atype_to_reg t | t <- args] = args.
-  elim: args h => [|t ts ih] //=; move=> /andP [ht hts].
-  by case: t ht => //=; rewrite ih.
-by rewrite hmap.
+by rewrite map_atype_to_reg_noarr.
 Qed.
 
 Lemma extern_scalar_out name args rets (h : all atype_noarr rets) :
   sc_out_u (ExternFun name args rets) = sc_out_s (ExternFun name args rets).
 Proof.
 rewrite /sc_out_u /sc_out_s /syscall_sig_u /syscall_sig_s /=.
-have hmap : [seq atype_to_reg t | t <- rets] = rets.
-  elim: rets h => [|t ts ih] //=; move=> /andP [ht hts].
-  by case: t ht => //=; rewrite ih.
-by rewrite hmap.
+by rewrite map_atype_to_reg_noarr.
 Qed.
 
 (* Para una firma externa escalar, las semanticas sin stack y con stack
