@@ -4,15 +4,16 @@
    truncate arguments, pure computation, writeback.
 
    Las funciones externas ([ExternFun]) se modelan con el evento [Ext]: se
-   validan los argumentos, se dispara el evento y se trunca la respuesta del
-   oraculo a la firma de salida.  Su firma debe ser escalar ([extern_scalar]). *)
+   validan y serializan los argumentos, se dispara el evento y se decodifica la
+   respuesta del oraculo a la firma de salida.  Su firma debe ser escalar
+   ([extern_scalar]). *)
 From mathcomp Require Import ssreflect ssrfun ssrbool seq ssralg eqtype.
 From Coq Require Import ZArith.
 
 From ITree Require Import Basics ITree ITreeFacts Exception.
 Import Basics.Monads.
 
-Require Export utils syscall wsize word type low_memory sem_type values.
+Require Export utils syscall wsize word type low_memory sem_type values wseq.
 Require Import it_sems_core_defs core_logics.
 Require Import xrutt xrutt_facts rutt_extras.
 
@@ -100,9 +101,9 @@ Definition exec_getrandom_u len vs : itree E values :=
 Definition exec_externfun_u name args rets vs : itree E values :=
   iassert (extern_scalar args rets) ErrType;;
   a <- iresult (sem_syscall_cast_u (ExternFun name args rets) vs);;
-  bs <- trigger (Ext name (list_ltuple a));;
-  vs' <- iresult (truncate_vals (sc_out_u (ExternFun name args rets)) bs);;
-  Ret vs'.
+  bss <- iresult (encode_vals (sc_in_u (ExternFun name args rets)) (list_ltuple a));;
+  bs  <- trigger (Ext name bss);;
+  iresult (vals_of_wseqs (sc_out_u (ExternFun name args rets)) bs).
 
 (* SEMANTICA: Definimos la semantica de todas las syscalls: RandomBytes, ... *)
 (*            Notar que su tipo de retorno es memoria y valores *)
@@ -197,25 +198,23 @@ case he: (extern_scalar args rets) => /=; last first.
 rewrite !bind_ret_l /=.
 have hargs : all atype_noarr args.
   by move: he; rewrite /extern_scalar => /andP [].
-(* Los argumentos se validan con la misma vista en los dos lados: si la
-   validacion del lado izquierdo (el "mas preciso") da [a], la del derecho
-   da el mismo [a] y el evento [Ext] es el mismo termino. *)
 case h1: (sem_syscall_cast_u (ExternFun name args rets) vargs) => [a1|e1] /=.
 + have h2 : sem_syscall_cast_u (ExternFun name args rets) vargs' = ok a1.
     by apply: sem_syscall_cast_uP hargs hu h1.
-  rewrite h2 /= !bind_ret_l /= !bind_bind.
-  apply: (xrutt_bind (RR := eq)).
-  * apply: xrutt_trigger; first exact: RPre_eq_refl.
-    by move=> t1 t2 heq; apply: RPost_eqI heq.
-  move=> bs r2 heq; subst r2.
-  rewrite !bind_bind.
-  apply: (xrutt_bind (RR := eq)).
-  * by apply: lxrutt_iresult => vs hvs; exists vs.
-  move=> vs' r2 heq; subst r2.
-  by rewrite !bind_ret_l; apply: xrutt_Ret;
-     split; [reflexivity | exact: values_uincl_refl].
-(* Si el lado izquierdo falla, vale la regla de corte a izquierda. *)
-by rewrite /= !bind_bind !bind_throw; apply: lxrutt_throw_l.
+  rewrite h2 /= !bind_ret_l /=.
+  case henc: (encode_vals (sc_in_u (ExternFun name args rets)) (list_ltuple a1)) => [bss|e] /=.
+  * rewrite !bind_ret_l /= !bind_bind.
+    apply: (xrutt_bind (RR := eq)).
+    -- apply: xrutt_trigger; first exact: RPre_eq_refl.
+       by move=> t1 t2 heq; apply: RPost_eqI heq.
+    move=> bs r2 heq; subst r2.
+    case hd: (vals_of_wseqs (sc_out_u (ExternFun name args rets)) bs) => [vs|e] /=.
+    -- rewrite !bind_ret_l.
+       apply: xrutt_Ret.
+       by split; [reflexivity | exact: values_uincl_refl].
+    -- by apply: eutt_lxeutt; rewrite !bind_throw; apply: eqit_throw.
+  * by apply: eutt_lxeutt; rewrite /= !bind_throw; apply: eqit_throw.
++ by rewrite /= !bind_bind !bind_throw; apply: lxrutt_throw_l.
 Qed.
 
 (* LEMA: Caso general: despacha a [exec_getrandom_uP] y [exec_externfun_uP]. *)
@@ -292,12 +291,13 @@ case: (extern_scalar args rets) => /=; last first.
 rewrite /iassert /= !bind_ret_l /=.
 apply: lutt_bind; first exact: lutt_true.
 move=> a _.
+apply: lutt_bind; first exact: lutt_true.
+move=> bss _.
 apply: (lutt_bind (R := fun _ => True)); first exact: lutt_trigger.
 move=> bs _.
-apply: (lutt_bind (R := fun vs' =>
-            truncate_vals (sc_out_u (ExternFun name args rets)) bs = ok vs')).
-- by apply: lutt_iresult.
-by move=> vs' hvs; apply/lutt_Ret'; exact: truncate_vals_idem hvs.
+apply: lutt_iresult.
+- by move=> e h.
+- by move=> vs' hvs; exact: vals_of_wseqs_truncate hvs.
 Qed.
 
 (* LEMA ( importante ): La ejecución de la syscall devuelve un resultado que 
@@ -400,8 +400,8 @@ Definition exec_externfun_s_core name args rets
   (a : sem_tuple (sc_in_s (ExternFun name args rets))) :
   itree E (syscall_ans (ExternFun name args rets)) :=
   iassert (extern_scalar args rets) ErrType;;
-  bs <- trigger (Ext name (list_ltuple a));;
-  Ret bs.
+  bss <- iresult (encode_vals (sc_in_s (ExternFun name args rets)) (list_ltuple a));;
+  trigger (Ext name bss).
 
 (* SEMANTICA (importante): La semántica de todas las syscalls: RandomBytes, ... 
                            Notar que su tipo de retorno es bytes o los valores
@@ -429,15 +429,16 @@ Definition exec_getrandom_s_store
   Let m' := fill_mem m args.1 bytes in
   ok (m', args.1).
 
-(* Trunco y valido la respuesta del oraculo contra la firma de salida.  No hay
-   nada que escribir en memoria para el caso externo. *)
+(* Decodifico y valido la respuesta del oraculo contra la firma de salida.  No
+   hay nada que escribir en memoria para el caso externo. *)
 Definition exec_externfun_s_store name args rets
   (m : mem)
   (_ : sem_tuple (sc_in_s (ExternFun name args rets)))
-  (bs : values) :
+  (bs : seq (seq u8)) :
   exec (mem * sem_tuple (sc_out_s (ExternFun name args rets))) :=
-  Let vs := truncate_vals (sc_out_s (ExternFun name args rets)) bs in
-  Let t := vals_to_tuple (sc_out_s (ExternFun name args rets)) vs in
+  let tout := sc_out_s (ExternFun name args rets) in
+  Let vs := vals_of_wseqs tout bs in
+  Let t := vals_to_tuple tout vs in
   ok (m, t).
 
 (* Aplica la escritura en memoria para cada syscall. *)
@@ -671,27 +672,31 @@ Proof.
     rewrite hcast' /=.
     rewrite /sem_syscall /exec_externfun_s_core /iassert hscT /= !bind_ret_l !bind_bind.
     apply: (xrutt_bind (RR := eq)).
+    * by apply: eutt_lxeutt; reflexivity.
+    move=> bss bss' heq; subst bss'.
+    rewrite !bind_bind.
+    apply: (xrutt_bind (RR := eq)).
     * apply: xrutt_trigger; first exact: RPre_eq_refl.
       by move=> t1 t2 heq; apply: RPost_eqI heq.
     move=> bs r2 heq; subst r2.
-    rewrite !bind_ret_l.
-    case htr: (truncate_vals (sc_out_u (ExternFun name args rets)) bs) => [vs|e] /=.
+    case hd: (vals_of_wseqs (sc_out_u (ExternFun name args rets)) bs) => [vs|e] /=.
     * have hout : sc_out_u (ExternFun name args rets) =
                  sc_out_s (ExternFun name args rets)
         by apply: extern_scalar_out.
-      have htrs : truncate_vals (sc_out_s (ExternFun name args rets)) bs = ok vs
+      have hd' : vals_of_wseqs (sc_out_s (ExternFun name args rets)) bs = ok vs
         by rewrite -hout.
-      have htrs' : truncate_vals (sc_out_s (ExternFun name args rets)) vs = ok vs
-        by apply: truncate_vals_idem htrs.
-      have [t [ht hlt]] := vals_to_tuple_truncate htrs'.
-      have hty : [seq type_of_val v | v <- vs] = [seq eval_atype t | t <- rets].
-      + have h := truncate_vals_has_type htr.
-        by rewrite /sc_out_u /= in h.
+      have htr : truncate_vals (sc_out_u (ExternFun name args rets)) vs = ok vs
+        by apply: vals_of_wseqs_truncate hd.
+      have [t [ht hlt]] := vals_to_tuple_truncate htr.
       rewrite /sem_syscall_store /= /exec_externfun_s_store /=.
-      rewrite htrs /= !bind_ret_l.
-      rewrite ht /= !bind_ret_l.
+      rewrite hd' /= !bind_ret_l.
+      rewrite -hout ht /= !bind_ret_l.
       apply: xrutt_Ret.
-      by do !split => //=.
+      split; first reflexivity.
+      split; first reflexivity.
+      split; first by rewrite hlt.
+      have hty := vals_of_wseqs_types hd.
+      by rewrite /sc_out_u /= in hty.
     * rewrite !bind_throw.
       apply: lxrutt_throw_l.
   + by rewrite /iresult /= !bind_throw; apply: lxrutt_throw_l.

@@ -23,7 +23,7 @@ Variant RndEvent : Type -> Type :=
 Notation with_RndEvent E := (RndEvent -< E).
 
 Variant ExtEvent : Type -> Type :=
-| Ext : string -> values -> ExtEvent values.
+| Ext : string -> seq (seq u8) -> ExtEvent (seq (seq u8)).
 
 Notation with_ExtEvent E := (ExtEvent -< E).
 
@@ -38,7 +38,7 @@ Record syscall_sig_t := {
 Definition syscall_ans (o : syscall_t) : Type :=
   match o with
   | RandomBytes _ _ => seq u8
-  | ExternFun _ _ _ => values
+  | ExternFun _ _ _ => seq (seq u8)
   end.
 
 (* -------------------------------------------------------------------- *)

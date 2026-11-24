@@ -46,6 +46,116 @@ Definition dummy_wseq : wseq := [::].
 Definition wseq_of_arr (len : Z) (a : WArray.array len) : wseq :=
   rdflt [::] (mapM (WArray.get8 a) (ziota 0 len)).
 
+(* -------------------------------------------------------------------- *)
+(* Serialización entre [value]s y secuencias de bytes.                   *)
+(* -------------------------------------------------------------------- *)
+
+(* Versión total, usada para comparar valores (ignora errores). *)
+Definition wseq_of_val (t : ctype) (v : value) : wseq :=
+  let v' :=
+    match t with
+    | carr p => Let a := to_arr p v in ok (wseq_of_arr a)
+    | cword ws => Let w := to_word ws v in ok (split_vec 8 w)
+    | _ => ok [::]
+    end
+  in
+  rdflt [::] v'.
+
+Definition cast_vals (tys : seq ctype) (vs : values) : seq wseq :=
+  [seq wseq_of_val x.1 x.2 | x <- zip tys vs].
+
+(* Versión que propaga errores: valida tipo, largo y definición. *)
+Definition encode_val (t : ctype) (v : value) : exec wseq :=
+  match t with
+  | cword ws => Let w := to_word ws v in ok (LE.encode w)
+  | carr n   => Let a := to_arr n v in
+               mapM (WArray.get Aligned AAscale U8 a) (ziota 0 n)
+  | _        => type_error
+  end.
+
+Fixpoint encode_vals (tys : seq ctype) (vs : values) : exec (seq wseq) :=
+  match tys, vs with
+  | [::], [::] => ok [::]
+  | t :: ts, v :: vs' =>
+      Let bs  := encode_val t v in
+      Let bss := encode_vals ts vs' in
+      ok (bs :: bss)
+  | _, _ => type_error
+  end.
+
+Definition val_of_wseq (t : ctype) (bs : wseq) : exec value :=
+  match t with
+  | cword ws => ok (Vword (LE.decode ws bs))
+  | carr n   => Let a := WArray.fill n bs in ok (Varr a)
+  | _        => type_error
+  end.
+
+Fixpoint vals_of_wseqs (tys : seq ctype) (bss : seq wseq) : exec values :=
+  match tys, bss with
+  | [::], [::] => ok [::]
+  | t :: ts, bs :: bss' =>
+      Let v  := val_of_wseq t bs in
+      Let vs := vals_of_wseqs ts bss' in
+      ok (v :: vs)
+  | _, _ => type_error
+  end.
+
+Lemma val_of_wseq_type t bs v :
+  val_of_wseq t bs = ok v -> type_of_val v = t.
+Proof.
+  case: t => [| | n | ws] //=.
+  - t_xrbindP=> a _ <-. done.
+  by move=> [] <-.
+Qed.
+
+Lemma vals_of_wseqs_types tys bss vs :
+  vals_of_wseqs tys bss = ok vs -> map type_of_val vs = tys.
+Proof.
+  move: bss vs. elim: tys => [|t ts ih]; move=> bss vs.
+  - case: bss => [|bs bss].
+    + by move=> [<-].
+    + by move=> H; done.
+  - case: bss => [|bs bss].
+    + by move=> H; done.
+    + rewrite /=.
+      t_xrbindP=> v hv vs0 hvs <-.
+      rewrite /= (val_of_wseq_type hv).
+      by rewrite (ih _ _ hvs).
+Qed.
+
+Lemma val_of_wseq_truncate t bs v :
+  val_of_wseq t bs = ok v -> truncate_val t v = ok v.
+Proof.
+  case: t => [| | n | ws] //=.
+  - t_xrbindP=> a ha <-.
+    by rewrite /truncate_val /= /of_val /= WArray.castK.
+  by move=> [] <-; rewrite /truncate_val /= /of_val /= truncate_word_u.
+Qed.
+
+Lemma truncate_vals_cons t ts v vs :
+  truncate_val t v = ok v ->
+  truncate_vals ts vs = ok vs ->
+  truncate_vals (t :: ts) (v :: vs) = ok (v :: vs).
+Proof.
+  move=> h1 h2.
+  by rewrite /truncate_vals in h2 *; rewrite /= h1 h2.
+Qed.
+
+Lemma vals_of_wseqs_truncate tys bss vs :
+  vals_of_wseqs tys bss = ok vs -> truncate_vals tys vs = ok vs.
+Proof.
+  move: bss vs. elim: tys => [|t ts ih]; move=> bss vs.
+  - case: bss => [|bs bss].
+    + by move=> [<-].
+    + by move=> H; done.
+  - case: bss => [|bs bss].
+    + by move=> H; done.
+    + rewrite /=.
+      t_xrbindP=> v hv vs0 hvs <-.
+      by apply: truncate_vals_cons;
+         [exact: val_of_wseq_truncate hv | exact: ih _ _ hvs].
+Qed.
+
 Section READ_WRITE.
 
   Context {pd : PointerData}.

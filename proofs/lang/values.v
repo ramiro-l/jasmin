@@ -605,17 +605,6 @@ Proof.
     => ->.
 Qed.
 
-Lemma truncate_vals_has_type ts vs vs' :
-  truncate_vals ts vs = ok vs' -> [seq type_of_val v | v <- vs'] = ts.
-Proof.
-  rewrite /truncate_vals.
-  elim: ts vs vs' => [|t ts ih] [|v vs] [|v' vs'] //=.
-  + t_xrbindP=> c htr lc htrs H; discriminate H.
-  t_xrbindP=> c htr lc htrs H.
-  move=> H2; subst.
-  by rewrite (truncate_val_has_type htr) (ih _ _ htrs).
-Qed.
-
 Lemma truncate_val_subctype_eq ty v v' :
   truncate_val ty v = ok v' ->
   subctype (type_of_val v) ty ->
@@ -648,13 +637,6 @@ move=> /truncate_valI; case: v' => [b [-> _] | z [-> _] | len a [-> _]
 - move: hty htr hv => -> htr hv; subst.
   by eexists; split => //=; rewrite truncate_word_u.
 by [].
-Qed.
-
-Lemma truncate_vals_idem ts vs0 vs1 :
-  truncate_vals ts vs0 = ok vs1 -> truncate_vals ts vs1 = ok vs1.
-Proof.
-move/mapM2_Forall3; elim => //= t v v' ts' vs vs' htr _ ih.
-by rewrite (truncate_val_idem htr) ih.
 Qed.
 
 Lemma subctype_truncate_val_idem ty1 ty2 v v1 v2 :

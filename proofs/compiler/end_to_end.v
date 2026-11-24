@@ -135,16 +135,6 @@ Lemma all_take X p (s : seq X) n :
   all p (take n s).
 Proof. by rewrite -[in all p _](cat_take_drop n s) all_cat => /andP []. Qed.
 
-Definition wseq_of_val (t : ctype) (v : value) : wseq :=
-  let v' :=
-    match t with
-    | carr p => Let a := to_arr p v in ok (wseq_of_arr a)
-    | cword ws => Let w := to_word ws v in ok (split_vec 8 w)
-    | _ => ok [::]
-    end
-  in
-  rdflt [::] v'.
-
 Lemma value_uincl_is_def x y :
   val_is_def x -> 
   value_uincl x y ->
@@ -181,11 +171,6 @@ case: x y => [b1|z1|len1 a1|ws1 w1|t1 ?] [b2|z2|len2 a2|ws2 w2|t2 ?] //=.
       rewrite /wseq_of_val /= truncate_word_u.
       by rewrite (word_uincl_truncate (w := w1) hu) // truncate_word_u.
 Qed.
-
-Definition cast_vals tys vs : seq wseq :=
-  [seq wseq_of_val x.1 x.2 | x <- zip tys vs ].
-
-Definition cast_vals_self vs := cast_vals (map type_of_val vs) vs.
 
 Lemma values_uincl_is_def s s' :
   let: ty := map type_of_val s in
