@@ -3345,10 +3345,68 @@ End ILSTEPS_END.
     exact: (sem_syscall_store_mem_unchanged h1 h2 (p := pr) hnv).
   Qed.
 
-  Lemma sem_syscall_s_deref_match_mem o m1 m2 args :
+  Lemma read8_match_mem sp m1 m2 ptr i v :
+    match_mem_gen sp m1 m2 ->
+    read8 m1 ptr i = ok v ->
+    read8 m2 ptr i = ok v.
+  Proof using.
+    by move=> mm; exact: mm_read_ok mm.
+  Qed.
+
+  Lemma mapM_read8_match_mem sp m1 m2 ptr xs bss :
+    match_mem_gen sp m1 m2 ->
+    mapM (read8 m1 ptr) xs = ok bss ->
+    mapM (read8 m2 ptr) xs = ok bss.
+  Proof using.
+    move=> mm; elim: xs bss => [|i xs ih] bss /=.
+    - by move=> [<-].
+    t_xrbindP => v hread vs htail ?; subst bss.
+    by rewrite (read8_match_mem mm hread) /= (ih _ htail).
+  Qed.
+
+  Lemma read_wseq_e_match_mem sp m1 m2 ptr len bss :
+    match_mem_gen sp m1 m2 ->
+    read_wseq_e m1 ptr len = ok bss ->
+    read_wseq_e m2 ptr len = ok bss.
+  Proof using.
+    move=> mm; exact: mapM_read8_match_mem mm.
+  Qed.
+
+  Lemma deref_vals_match_mem sp m1 m2 tys vs bss :
+    match_mem_gen sp m1 m2 ->
+    deref_vals m1 tys vs = ok bss ->
+    deref_vals m2 tys vs = ok bss.
+  Proof using.
+    move=> mm; elim: tys vs bss => [|t ts ih] [|v vs] bss /=.
+    - by move=> [<-].
+    - by move=> h; discriminate h.
+    - by move=> h; discriminate h.
+    case: t => [| |ws len|ws].
+    - by move=> h; discriminate h.
+    - by move=> h; discriminate h.
+    - move=> h; move: h; rewrite /=.
+      t_xrbindP => bs ptr hto hread hbss hcons hx.
+      move: hx => <-.
+      have harr2 : (Let p := to_pointer v in read_wseq_e m2 p (arr_size ws len)) = ok bs
+        by rewrite hto /=; exact: read_wseq_e_match_mem mm hread.
+      by rewrite harr2 /= (ih _ _ hcons).
+    move=> h; move: h; rewrite /=.
+    t_xrbindP => bs enc hto henc htail hderef hcons.
+    move: hcons => <-.
+    by rewrite hto /= henc /= (ih _ _ hderef).
+  Qed.
+
+  Lemma sem_syscall_s_deref_match_mem o m1 m2 args bss :
     match_mem_gen (top_stack m0) m1 m2 ->
-    sem_syscall_s_deref m1 o args = sem_syscall_s_deref m2 o args.
-  Proof. Admitted.
+    sem_syscall_s_deref m1 o args = ok bss ->
+    sem_syscall_s_deref m2 o args = ok bss.
+  Proof using.
+    move=> mm; case: o args => [ws n args | name tys rets args] /=.
+    - rewrite /exec_getrandom_s_deref /= => [<-].
+      by rewrite /exec_getrandom_s_deref.
+    rewrite /exec_extern_s_deref => h.
+    exact: deref_vals_match_mem mm h.
+  Qed.
 
   Lemma exec_syscall_s_match_mem m1 m2 o vs1 vs2 :
     match_mem_gen (top_stack m0) m1 m2 ->
@@ -3367,10 +3425,9 @@ End ILSTEPS_END.
     - apply: lxrutt_iresult => args h.
       by exists args => //; exact: sem_syscall_castP hu h.
     move=> args _ <-.
-    have hbss : sem_syscall_s_deref m1 o args = sem_syscall_s_deref m2 o args
-      by apply: sem_syscall_s_deref_match_mem.
-    rewrite hbss.
-    apply: xrutt_bind; first by apply: eutt_lxeutt; reflexivity.
+    apply: xrutt_bind.
+    - apply: lxrutt_iresult => bss hbss.
+      by exists bss => //; exact: sem_syscall_s_deref_match_mem mm hbss.
     move=> bss _ <-.
     apply: xrutt_bind; first by apply: eutt_lxeutt; reflexivity.
     move=> ans _ <-.
