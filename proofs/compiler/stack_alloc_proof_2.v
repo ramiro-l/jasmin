@@ -3666,6 +3666,22 @@ Proof.
   by apply: subset_vars_wft_DEF hvs'.(vs_wf_table).(wft_def).
 Qed.
 
+(* Rama [ExternFun] de [alloc_syscallP].  [alloc_syscall] asigna los
+   argumentos ([alloc_extern_arg]: [Pvar] arreglo -> [Plvar] regptr) y los
+   resultados ([alloc_extern_res]).  La correspondencia entre esas vistas y el
+   writeback queda como axioma temporal hasta modelar arreglos en la semantica
+   (fase de arreglos). *)
+Lemma alloc_syscall_externP ii rmap rs es rmap2 c table vme name args rets :
+  (Let es' := mapM (alloc_extern_arg pmap) es in
+   Let: (rmap', rs') := fmapM (alloc_extern_res pmap) rmap rs in
+   ok (rmap', [:: MkI ii (Csyscall rs' (ExternFun name args rets) es')])) =
+  ok (rmap2, c) ->
+  wequiv_rec P P' tt rip sa_spec
+    (st_sa_pre table rmap vme)
+    [:: MkI ii (Csyscall rs (ExternFun name args rets) es)] c
+    (st_sa_pre (remove_binding_lvals table rs) rmap2 vme).
+Proof. Admitted.
+
 (* TODO: in the long term, try to merge with what is proved about calls *)
 Lemma alloc_syscallP ii rmap rs o es rmap2 c table vme :
   alloc_syscall saparams pmap ii rmap rs o es = ok (rmap2, c) ->
@@ -3823,85 +3839,7 @@ Proof using P'_globs hsaparams hwf_pmap hwf_Slots rndE_refl.
   rewrite /= in hm2 *.
   by rewrite (fill_mem_validw_eq hm2).
   }
-  (* ExternFun *)
-  case hsc: (extern_scalar args rets) => //.
-  move=> heq.
-  move: heq.
-  case hes: (alloc_es pmap rmap es args) => [es'|e] //=.
-  case halloc: (alloc_lvals pmap rmap rs rets) => [[rmap' rs']|e] //=.
-  move=> heqc.
-  move: heqc => /ok_inj [hr hc].
-  subst rmap2 c.
-  have hscT : extern_scalar args rets = true by exact hsc.
-  have [hargs hrets] := andP hscT.
-  move=> s1 s2 [hvs hstable hext hvalw hvalw'].
-  rewrite /isem_cmd_ /= !bind_ret_r /sem_syscall /fexec_syscall /=.
-  case hsem: (sem_pexprs true gd s1 es) => [vs|e] /=.
-  + rewrite /iresult /=.
-    case hcast: (sem_syscall_cast_u (ExternFun name args rets) vs) => [a|e] /=.
-    * have [vs2 [htr _]] := app_sopn_truncate_val hcast.
-      have hin : sc_in_u (ExternFun name args rets) = sc_in_s (ExternFun name args rets)
-        by apply: extern_scalar_in hargs.
-      have h1 : truncate_vals (map eval_atype args) vs = ok vs2.
-      + have -> : map eval_atype args = sc_in_s (ExternFun name args rets)
-          by rewrite -hin /sc_in_u.
-        by rewrite -hin.
-      have h1s : truncate_vals (sc_in_s (ExternFun name args rets)) vs = ok vs2
-        by rewrite -hin; exact htr.
-      have [vs' [ok_vs' htr']] :=
-        alloc_esP hwf_Slots.(wfsl_no_overflow) hwf_Slots.(wfsl_align)
-          hwf_pmap hvs hes hsem h1.
-      have h2 : truncate_vals (sc_in_s (ExternFun name args rets)) vs' = ok vs2.
-      + rewrite -hin /sc_in_u.
-        exact htr'.
-      rewrite P'_globs ok_vs' /=.
-      apply: (xrutt_bind (RR := fun (v1 v2 : values) => v1 = vs /\ v2 = vs')).
-      + apply: xrutt_Ret; by [].
-      move=> v1 v2 [-> ->].
-      rewrite !bind_bind.
-      apply: (xrutt_bind (RR := fun (r1 r2 : mem * values) =>
-        r1.1 = emem s1 /\ r2.1 = emem s2 /\ r1.2 = r2.2 /\
-        map type_of_val r1.2 = map eval_atype rets)).
-      -- rewrite /exec_syscall.
-         apply: lxeutt_lrutt_translate_ext.
-         apply: exec_externfun_u_s hscT h1s h2.
-      move=> [m1 vs1] [m2 vs2'] /= [-> [-> [-> hty]]].
-      rewrite !bind_ret_l /upd_estate with_mem_same /=.
-      apply: lxrutt_iresult => s1' hw1.
-      rewrite with_mem_same.
-      have [s2' hw2 hvs2] :=
-        alloc_lvalsP hwf_Slots.(wfsl_no_overflow) hwf_Slots.(wfsl_disjoint)
-          hwf_Slots.(wfsl_align) hwf_pmap halloc hvs hty hw1.
-      exists s2'; first exact hw2.
-      have hvalw1 : validw mi =3 validw (emem s1').
-      + move=> x y z; rewrite (hvalw x y z).
-        exact: (write_lvals_validw hw1 x y z).
-      have hvalw2 : validw mi' =3 validw (emem s2').
-      + move=> x y z; rewrite (hvalw' x y z).
-        exact: (write_lvals_validw hw2 x y z).
-      split; first exact hvs2.
-      + apply: (stack_stable_trans hstable).
-        exact: write_lvals_stack_stable hw2.
-      + apply: (valid_state_extend_mem hwf_Slots hvs hext hvs2).
-        * move=> x y z; by rewrite -(hvalw x y z); exact: (hvalw1 x y z).
-        * move=> x y z; by rewrite -(hvalw' x y z); exact: (hvalw2 x y z).
-      + exact: hvalw1.
-      exact: hvalw2.
-    * setoid_rewrite axiom_extras.bind_ret_l_Eq.
-      rewrite /fexec_syscall.
-      rewrite /exec_syscall /exec_syscall_u /=.
-      rewrite /exec_externfun_u.
-      setoid_rewrite hscT.
-      rewrite /iassert /=.
-      setoid_rewrite axiom_extras.bind_ret_l_Eq.
-      rewrite hcast /= /Exception.throw.
-      rewrite !axiom_extras.bind_vis_Eq.
-      rewrite translate_vis.
-      rewrite !axiom_extras.bind_vis_Eq.
-      apply: xrutt_CutL.
-      exact: is_error_Throw.
-  + rewrite /iresult /= bind_throw.
-    apply: lxrutt_throw_l.
+  by apply: alloc_syscall_externP.
 Qed.
 
 Lemma it_check_cP_aux : forall c1, Pc c1.

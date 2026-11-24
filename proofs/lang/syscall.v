@@ -50,8 +50,19 @@ Definition atype_noarr (t : atype) : bool :=
 Definition atype_to_reg {pd : PointerData} (t : atype) :=
   if atype_noarr t then t else aword Uptr.
 
-Definition extern_scalar (args rets : seq atype) : bool :=
-  all atype_noarr args && all atype_noarr rets.
+(* Las externas solo hablan de palabras y arreglos. *)
+Definition extern_type (t : atype) : bool :=
+  match t with
+  | aword _ | aarr _ _ => true
+  | _ => false
+  end.
+
+Definition extern_supported (args rets : seq atype) : bool :=
+  all extern_type args && all extern_type rets.
+
+(* Firma de stack: arreglos como argumentos, palabras como resultados. *)
+Definition extern_supported_s (args rets : seq atype) : bool :=
+  extern_supported args rets && all atype_noarr rets.
 
 (* -------------------------------------------------------------------- *)
 (* Before stack alloc ie uprog *)

@@ -7067,6 +7067,81 @@ Proof.
   by apply incl_status_clear_status_idempotent.
 Qed.
 
+(* [ExternFun]: the authored [sr_zone] is built out of constants only, hence
+   reads no variable. *)
+Lemma wf_vars_zone_sub_region_full vars x r :
+  wf_vars_zone vars (sub_region_full x r).(sr_zone).
+Proof.
+  rewrite /wf_vars_zone /= /sub_region_full /= /read_zone /= /read_slice /= /read_e /=.
+  by clear; SvD.fsetdec.
+Qed.
+
+Lemma wfr_VARS_ZONE_alloc_extern_res rmap r rmap2 r2 vars :
+  alloc_extern_res pmap rmap r = ok (rmap2, r2) ->
+  wfr_VARS_ZONE vars rmap ->
+  wfr_VARS_ZONE vars rmap2.
+Proof.
+  rewrite /alloc_extern_res.
+  case: r => //.
+  + by move=> _ _ [<- _].
+  + move=> x; case: ifP => [haarr|].
+    - t_xrbindP=> p hp <- _.
+      move=> hvarsz.
+      apply: wfr_VARS_ZONE_set_move => //.
+      by apply: wf_vars_zone_sub_region_full.
+    - by move=> _ [<- _].
+  + by move=> _ _ _ _ [<- _].
+  + by move=> _ _ _ _ _ [<- _].
+  + by move=> _ _ _ _ _ [<- _].
+Qed.
+
+Lemma wfr_VARS_STATUS_alloc_extern_res rmap r rmap2 r2 vars :
+  alloc_extern_res pmap rmap r = ok (rmap2, r2) ->
+  wfr_VARS_ZONE vars rmap ->
+  wfr_VARS_STATUS vars rmap ->
+  wfr_VARS_STATUS vars rmap2.
+Proof.
+  rewrite /alloc_extern_res.
+  case: r => //.
+  + by move=> _ _ [<- _].
+  + move=> x; case: ifP => [haarr|].
+    - t_xrbindP=> p hp <- _.
+      move=> hvarsz hvarss.
+      apply: wfr_VARS_STATUS_set_move_status => //.
+    - by move=> _ [<- _].
+  + by move=> _ _ _ _ [<- _].
+  + by move=> _ _ _ _ _ [<- _].
+  + by move=> _ _ _ _ _ [<- _].
+Qed.
+
+Lemma wfr_VARS_ZONE_fmapM_alloc_extern_res rmap rs rmap2 rs2 vars :
+  fmapM (alloc_extern_res pmap) rmap rs = ok (rmap2, rs2) ->
+  wfr_VARS_ZONE vars rmap ->
+  wfr_VARS_ZONE vars rmap2.
+Proof.
+  elim: rs rmap rmap2 rs2 => [|r rs ih] rmap rmap2 rs2 /=.
+  + by move=> [<- _].
+  t_xrbindP=> -[rmap1 r1] hres -[rmap2' rs2'] hrest /= <- _.
+  move=> hvarsz.
+  have h1 := wfr_VARS_ZONE_alloc_extern_res hres hvarsz.
+  by apply: (ih rmap1 rmap2' rs2' hrest h1).
+Qed.
+
+Lemma wfr_VARS_STATUS_fmapM_alloc_extern_res rmap rs rmap2 rs2 vars :
+  fmapM (alloc_extern_res pmap) rmap rs = ok (rmap2, rs2) ->
+  wfr_VARS_ZONE vars rmap ->
+  wfr_VARS_STATUS vars rmap ->
+  wfr_VARS_STATUS vars rmap2.
+Proof.
+  elim: rs rmap rmap2 rs2 => [|r rs ih] rmap rmap2 rs2 /=.
+  + by move=> [<- _].
+  t_xrbindP=> -[rmap1 r1] hres -[rmap2' rs2'] hrest /= <- _.
+  move=> hvarsz hvarss.
+  have h1 := wfr_VARS_ZONE_alloc_extern_res hres hvarsz.
+  have h2 := wfr_VARS_STATUS_alloc_extern_res hres hvarsz hvarss.
+  by apply: (ih rmap1 rmap2' rs2' hrest h1 h2).
+Qed.
+
 Lemma wfr_VARS_ZONE_alloc_syscall ii rmap rs o es rmap2 c vars :
   alloc_syscall saparams pmap ii rmap rs o es = ok (rmap2, c) ->
   wfr_VARS_ZONE vars rmap ->
@@ -7081,14 +7156,9 @@ Proof.
     move=> hvarsz1.
     apply wfr_VARS_ZONE_set_move => //.
     by apply (hvarsz1 _ _ hsrg).
-  case: (extern_scalar args rets) => //.
-  move=> heq.
-  move: heq.
-  case hes: (alloc_es pmap rmap es args) => [es'|e] //=.
-  case halloc: (alloc_lvals pmap rmap rs rets) => [[rmap' rs']|e] //=.
-  move=> heqc hvarsz1.
-  move: heqc => /ok_inj [<- _].
-  by apply: wfr_VARS_ZONE_alloc_lvals halloc hvarsz1.
+  t_xrbindP=> es0 hes [rmap0 rs0] hfmap [<- _].
+  move=> hvarsz.
+  by apply: wfr_VARS_ZONE_fmapM_alloc_extern_res hfmap hvarsz.
 Qed.
 
 Lemma wfr_VARS_STATUS_alloc_syscall ii rmap rs o es rmap2 c vars :
@@ -7107,14 +7177,9 @@ Proof.
     apply wfr_VARS_STATUS_set_move_status => //.
     apply wfr_VARS_STATUS_set_clear_status => //.
     by apply (hvarsz1 _ _ hsrg).
-  case: (extern_scalar args rets) => //.
-  move=> heq.
-  move: heq.
-  case hes: (alloc_es pmap rmap es args) => [es'|e] //=.
-  case halloc: (alloc_lvals pmap rmap rs rets) => [[rmap' rs']|e] //=.
-  move=> heqc hvarsz1 hvarss1.
-  move: heqc => /ok_inj [<- _].
-  by apply: wfr_VARS_STATUS_alloc_lvals halloc hvarsz1 hvarss1.
+  t_xrbindP=> es0 hes [rmap0 rs0] hfmap [<- _].
+  move=> hvarsz hvarss.
+  by apply: wfr_VARS_STATUS_fmapM_alloc_extern_res hfmap hvarsz hvarss.
 Qed.
 
 End WITH_PARAMS.

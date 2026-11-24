@@ -1649,6 +1649,31 @@ Definition alloc_call (sao_caller:stk_alloc_oracle_t) rmap rs fn es :=
      Csyscall [::xp] (getrandom len) [::p, xlen]
 *)
 
+(* Los arreglos que viajan como argumentos de una externa se pasan por puntero. *)
+Definition alloc_extern_arg (e:pexpr) : cexec pexpr :=
+  match e with
+  | Pvar x =>
+    if is_aarr (vtype x.(gv)) then
+      Let p := get_regptr x.(gv) in
+      ok (Plvar p)
+    else ok e
+  | _ => ok e
+  end.
+
+(* Los arreglos que devuelve una externa se escriben en el arreglo destino;
+   su puntero queda como resultado. *)
+Definition alloc_extern_res rmap (r:lval) :=
+  match r with
+  | Lvar x =>
+    if is_aarr (vtype x) then
+      Let p := get_regptr x in
+      let sr := sub_region_full x
+        {| r_slot := x; r_align := Uptr; r_writable := true |} in
+      ok (set_move rmap x sr Valid, Lvar p)
+    else ok (rmap, r)
+  | _ => ok (rmap, r)
+  end.
+
 Definition alloc_syscall ii rmap rs o es :=
   add_iinfo ii
   match o with
@@ -1676,19 +1701,10 @@ Definition alloc_syscall ii rmap rs o es :=
     | _, _ =>
       Error (stk_ierror_no_var "randombytes: invalid args or result")
     end
-  | ExternFun _ args rets =>
-        (* Mientras no se modele la materializacion de arrays en memoria,
-           las llamadas externas soportadas son las de firma escalar.  Las
-           firmas con arrays se rechazan aca (la semantica tambien las rechaza
-           con [ErrType]).  Para las escalares reasignamos argumentos y
-           resultados con los allocators de siempre: aunque la firma no tenga
-           arrays, [rs]/[es] pueden mencionar globales, y el programa target
-           tiene [p_globs = [::]]. *)
-        if extern_scalar args rets then
-          Let es' := alloc_es rmap es args in
-          Let: (rmap, rs') := alloc_lvals rmap rs rets in
-          ok (rmap, [:: MkI ii (Csyscall rs' o es')])
-        else Error (stk_ierror_no_var "extern: array signatures are not supported")
+  | ExternFun _ _ _ =>
+        Let es := mapM alloc_extern_arg es in
+        Let: (rmap, rs) := fmapM alloc_extern_res rmap rs in
+        ok (rmap, [:: MkI ii (Csyscall rs o es)])
   end.
 
 Definition is_swap_array o :=

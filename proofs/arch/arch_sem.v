@@ -640,7 +640,8 @@ Definition next_is_SysCall (s : asm_state) : option syscall_t :=
 
 Definition asm_exec_syscall_core o xm : itree E asmmem :=
   args' <- iresult (sem_syscall_cast o (read_sc_vargs o xm));;
-  bytes <- sem_syscall o args';;
+  bss <- iresult (sem_syscall_s_deref xm.(asm_mem) o args');;
+  bytes <- sem_syscall bss o args';;
   iresult (store_syscall_ans bytes xm).
 
 Definition syscall_ans_rel o xm r xm' : Prop :=
@@ -660,6 +661,8 @@ apply: lxrutt_bind_iresult => args hcast.
 have hcast' := sem_syscall_castP uv hcast.
 rewrite hcast' bind_ret_l.
 apply: (xrutt_bind (RR := eq)); first by apply: eutt_lxeutt; reflexivity.
+move=> bss _ <-.
+apply: (xrutt_bind (RR := eq)); first by apply: eutt_lxeutt; reflexivity.
 move=> bytes _ <- /=.
 apply: lxrutt_bind_iresult => -[m1 t] hst.
 have [s2 [hs2 ? hvres hcan]] := store_syscall_ans_spec hcast' hst; subst m1.
@@ -675,6 +678,8 @@ Proof.
 rewrite /asm_exec_syscall_core.
 apply: (lutt_bind (R := fun _ => True)); first exact: lutt_iresult.
 move=> args _ /=.
+apply: (lutt_bind (R := fun _ => True)); first exact: lutt_true.
+move=> bss _ /=.
 apply: (lutt_bind (R := fun _ => True)); first exact: lutt_true.
 move=> bytes _ /=.
 by apply: lutt_iresult => // s2 /store_syscall_ans_preserves [_ hrip hss].

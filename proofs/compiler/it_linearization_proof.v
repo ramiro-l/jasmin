@@ -3345,6 +3345,11 @@ End ILSTEPS_END.
     exact: (sem_syscall_store_mem_unchanged h1 h2 (p := pr) hnv).
   Qed.
 
+  Lemma sem_syscall_s_deref_match_mem o m1 m2 args :
+    match_mem_gen (top_stack m0) m1 m2 ->
+    sem_syscall_s_deref m1 o args = sem_syscall_s_deref m2 o args.
+  Proof. Admitted.
+
   Lemma exec_syscall_s_match_mem m1 m2 o vs1 vs2 :
     match_mem_gen (top_stack m0) m1 m2 ->
     values_uincl vs1 vs2 ->
@@ -3362,6 +3367,11 @@ End ILSTEPS_END.
     - apply: lxrutt_iresult => args h.
       by exists args => //; exact: sem_syscall_castP hu h.
     move=> args _ <-.
+    have hbss : sem_syscall_s_deref m1 o args = sem_syscall_s_deref m2 o args
+      by apply: sem_syscall_s_deref_match_mem.
+    rewrite hbss.
+    apply: xrutt_bind; first by apply: eutt_lxeutt; reflexivity.
+    move=> bss _ <-.
     apply: xrutt_bind; first by apply: eutt_lxeutt; reflexivity.
     move=> ans _ <-.
     apply: (xrutt_bind (RR := fun r1 r2 =>

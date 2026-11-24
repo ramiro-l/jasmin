@@ -22,6 +22,7 @@ Require Import
   warray_
   memory_model
   low_memory
+  type
   values
 .
 
@@ -156,6 +157,73 @@ Proof.
          [exact: val_of_wseq_truncate hv | exact: ih _ _ hvs].
 Qed.
 
+Lemma mapM_get_uincl {len1 len2} (a1 : WArray.array len1)
+  (a2 : WArray.array len2) l :
+  WArray.uincl a1 a2 ->
+  forall bs, mapM (WArray.get Aligned AAscale U8 a1) l = ok bs ->
+             mapM (WArray.get Aligned AAscale U8 a2) l = ok bs.
+Proof.
+  move=> hu. elim: l => [|i l ih].
+  - move=> bs H. move: H. rewrite /=. move=> [<-]. done.
+  - move=> bs H. move: H. rewrite /=.
+    case h1: (WArray.get Aligned AAscale U8 a1 i) => [b1|e] //=.
+    case h2: (mapM (WArray.get Aligned AAscale U8 a1) l) => [bs1|e] //=.
+    move=> [<-].
+    have hb : WArray.get Aligned AAscale U8 a2 i = ok b1
+      by exact: WArray.uincl_get hu h1.
+    rewrite hb /=.
+    by rewrite (ih _ h2).
+Qed.
+
+Lemma encode_val_uincl t v v' bs :
+  value_uincl v v' ->
+  encode_val t v = ok bs ->
+  encode_val t v' = ok bs.
+Proof.
+  move=> hu; case: t => [| | n | ws] //=.
+  - t_xrbindP=> a1 h1.
+    move=> hbs.
+    have hv : v = Varr a1 by apply: to_arrI h1.
+    move: hu; rewrite hv => hu.
+    move: hu => /value_uinclE [a2 -> hu2].
+    rewrite /encode_val /=.
+    have hcast : WArray.cast n a2 = ok a2 by apply: WArray.castK.
+    by rewrite hcast /= (mapM_get_uincl hu2 hbs).
+  - t_xrbindP=> w1 h1.
+    move=> h.
+    rewrite -h.
+    have h1' : to_word ws v = ok w1 := h1.
+    move: h1 => /to_wordI' [ws' [w0 [hle hv hw1]]].
+    move: hu; rewrite hv => hu.
+    move: hu => /value_uinclE [ws2 [w2 [-> hu2]]].
+    rewrite /encode_val /=.
+    have htr0 : truncate_word ws w0 = ok w1 by move: h1'; rewrite hv.
+    have htr : truncate_word ws w2 = ok w1 by exact: word_uincl_truncate hu2 htr0.
+    by rewrite htr.
+Qed.
+
+Lemma encode_vals_uincl tys vs vs' bss :
+  values_uincl vs vs' ->
+  encode_vals tys vs = ok bss ->
+  encode_vals tys vs' = ok bss.
+Proof.
+  move: vs vs' bss. elim: tys => [|t ts ih]; move=> vs vs' bss.
+  - case: vs => [|v vs]; case: vs' => [|v' vs'].
+    + move=> _ H. by rewrite -(ok_inj H).
+    + by move=> H; move: H => /List_Forall2_inv.
+    + by move=> H; move: H => /List_Forall2_inv.
+    + by move=> _ H; move: H; rewrite /=; done.
+  - case: vs => [|v vs]; case: vs' => [|v' vs'].
+    + by move=> _ H; move: H; rewrite /=; done.
+    + by move=> H; move: H => /List_Forall2_inv.
+    + by move=> H; move: H => /List_Forall2_inv.
+    + move=> /List_Forall2_inv [hv hvs].
+      rewrite /=.
+      t_xrbindP=> b1 h1 bss1 hbs <-.
+      rewrite (encode_val_uincl hv h1).
+      by rewrite (ih _ _ _ hvs hbs).
+Qed.
+
 Section READ_WRITE.
 
   Context {pd : PointerData}.
@@ -168,6 +236,26 @@ Section READ_WRITE.
 
   Definition read_wseq (m : mem) (p : pointer) (len : Z) : wseq :=
     rdflt [::] (mapM (read8 m p) (ziota 0 len)).
+
+  Definition read_wseq_e (m : mem) (p : pointer) (len : Z) : exec wseq :=
+    mapM (read8 m p) (ziota 0 len).
+
+  (* Desreferencia una lista de values segun sus atypes: los arreglos viajan
+     como punteros y sus bytes se leen de memoria; las palabras se codifican. *)
+  Fixpoint deref_vals (m : mem) (tys : seq atype) (vs : values) : exec (seq wseq) :=
+    match tys, vs with
+    | [::], [::] => ok [::]
+    | t :: ts, v :: vs' =>
+        Let bs  := match t with
+                   | aword ws    => encode_val (cword ws) v
+                   | aarr ws len => Let p := to_pointer v in
+                                    read_wseq_e m p (arr_size ws len)
+                   | _           => type_error
+                   end in
+        Let bss := deref_vals m ts vs' in
+        ok (bs :: bss)
+    | _, _ => type_error
+    end.
 
   Definition write_wseq m p (bs : wseq) : mem :=
     rdflt m (fill_mem m p bs).
