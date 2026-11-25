@@ -3895,7 +3895,7 @@ Qed.
    la vista fuente (arreglos como valores) con la vista stack (punteros a
    memoria). *)
 Lemma alloc_syscall_externP ii rmap rs es rmap2 c table vme name args rets :
-  extern_supported_s args rets ->
+  extern_supported args rets ->
   (Let es' := mapM2 (E.stk_ierror_no_var "extern: array argument must be a variable")
                     (alloc_extern_arg pmap rmap) args es in
    Let: (rmap', rs') := alloc_lvals pmap rmap rs rets in
@@ -3915,9 +3915,9 @@ Proof using Addr Align E E0 P P' P'_globs Slots Writable asm_op dc eE ep
   move=> s1 s2 [hvs hstable hext hvalw hvalw'].
   rewrite /= /sem_syscall !bind_ret_r.
   rewrite P'_globs.
-  have hsupT : extern_supported_s args rets = true by exact hsup.
+  have hsupT : extern_supported args rets = true by exact hsup.
   have hargs : all extern_type args.
-  + by move: hsupT; rewrite /extern_supported_s /extern_supported
+  + by move: hsupT; rewrite /extern_supported
              => /andP [] /andP [].
   apply: lxrutt_bind_iresult => vs hsem0.
   have [vs' [hsem' hrel]] := alloc_extern_argsP hvs hes hsem0.

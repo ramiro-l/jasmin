@@ -1692,7 +1692,7 @@ Definition alloc_syscall ii rmap rs o es :=
       Error (stk_ierror_no_var "randombytes: invalid args or result")
     end
   | ExternFun _ args rets =>
-        Let _ := assert (extern_supported_s args rets)
+        Let _ := assert (extern_supported args rets)
                         (stk_ierror_no_var "extern: unsupported signature") in
         Let es := mapM2 (stk_ierror_no_var "extern: array argument must be a variable")
                         (alloc_extern_arg rmap) args es in
