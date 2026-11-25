@@ -80,13 +80,9 @@ Implicit Types
 (* Definimos los tipos de entrada y salida de las syscalls *)
 Definition sc_in_u o :=
   [seq eval_atype t | t <- (syscall_sig_u o).(scs_tin)]. 
-  (* map eval_atype (syscall_sig_u o).(scs_tin) *)
 
 Definition sc_out_u o :=
   [seq eval_atype t | t <- (syscall_sig_u o).(scs_tout)].
-  (* map eval_atype (syscall_sig_u o).(scs_tout) *)
-
-(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
@@ -100,9 +96,9 @@ Definition exec_getrandom_u len vs : itree E values :=
 (* SEMANTICA: Definimos la semantica de las funciones externas *)
 Definition exec_externfun_u name args rets vs : itree E values :=
   iassert (extern_supported args rets) ErrType;;
-  bss <- iresult (encode_vals [seq eval_atype t | t <- args] vs);;
-  bs  <- trigger (Ext name bss);;
-  iresult (vals_of_wseqs [seq eval_atype t | t <- rets] bs).
+  args_bss <- iresult (encode_vals [seq eval_atype t | t <- args] vs);;
+  rets_bss <- trigger (Ext name args_bss);;
+  iresult (vals_of_wseqs [seq eval_atype t | t <- rets] rets_bss).
 
 (* SEMANTICA: Definimos la semantica de todas las syscalls: RandomBytes, ... *)
 (*            Notar que su tipo de retorno es memoria y valores *)
@@ -315,9 +311,9 @@ Implicit Types
 (* Vista stack de la firma (los arrays viajan como punteros). *)
 Definition sc_in_s o :=
   [seq eval_atype t | t <- (syscall_sig_s o).(scs_tin)].
+
 Definition sc_out_s o :=
   [seq eval_atype t | t <- (syscall_sig_s o).(scs_tout)].
-
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
@@ -382,20 +378,21 @@ Definition exec_getrandom_s_core
   trigger (Rnd (wunsigned args.2)).
 
 (* SEMANTICA: La semántica de las funciones externas *)
-Definition exec_externfun_s_core name args rets (bss : seq wseq) :
+Definition exec_externfun_s_core name args args_bss rets :
   itree E (syscall_ans (ExternFun name args rets)) :=
   iassert (extern_supported args rets) ErrType;;
-  trigger (Ext name bss).
+  trigger (Ext name args_bss).
 
 (* SEMANTICA (importante): La semántica de todas las syscalls: RandomBytes, ... 
                            Notar que su tipo de retorno es bytes o los valores
                            crudos del oraculo en el caso externo. *)
-Definition sem_syscall (bss : seq wseq) o :
+Definition sem_syscall args_bss o :
   sem_tuple (sc_in_s o) ->
   itree E (syscall_ans o) :=
   match o with
   | RandomBytes _ _ => exec_getrandom_s_core
-  | ExternFun name args rets => fun _ => exec_externfun_s_core name args rets bss
+  | ExternFun name args rets =>
+      fun _ => exec_externfun_s_core name args args_bss rets
   end.
 Arguments sem_syscall : clear implicits.
 
@@ -413,15 +410,17 @@ Definition exec_getrandom_s_store
   Let m' := fill_mem m args.1 bytes in
   ok (m', args.1).
 
-(* Decodifico y valido la respuesta del oraculo contra la firma de salida.  No
-   hay nada que escribir en memoria para el caso externo. *)
+(* Decodifico y valido la respuesta del oraculo contra la firma de salida.
+   Por ahora no hay nada que escribir en memoria: los retornos arreglo
+   todavia no estan modelados.  Cuando se agreguen, el ABI de puntero
+   requerira decidir como se representa la memoria apuntada. *)
 Definition exec_externfun_s_store name args rets
   (m : mem)
   (_ : sem_tuple (sc_in_s (ExternFun name args rets)))
-  (bs : seq (seq u8)) :
-  exec (mem * sem_tuple (sc_out_s (ExternFun name args rets))) :=
+  rets_bss
+  : exec (mem * sem_tuple (sc_out_s (ExternFun name args rets))) :=
   let tout := sc_out_s (ExternFun name args rets) in
-  Let vs := vals_of_wseqs tout bs in
+  Let vs := vals_of_wseqs tout rets_bss in
   Let t := vals_to_tuple tout vs in
   ok (m, t).
 
@@ -445,8 +444,8 @@ Arguments sem_syscall_store : clear implicits.
  * - Realiza el writeback a memoria y retorna la nueva memoria junto a los valores *)
 Definition exec_syscall_s m o vs : itree E (mem * values) :=
   args <- iresult (sem_syscall_cast o vs);;
-  bss <- iresult (sem_syscall_s_deref m o args);;
-  ans <- sem_syscall bss o args;;
+  args_bss <- iresult (sem_syscall_s_deref m o args);;
+  ans <- sem_syscall args_bss o args;;
   '(m', t) <- iresult (sem_syscall_store o m args ans);;
   Ret (m', list_ltuple t).
 
@@ -529,7 +528,7 @@ End StackSyscall.
 (* 5. Source/stack bridge lemmas                                              *)
 (* ========================================================================== *)
 
-Arguments sem_syscall {pd} bss o _.
+Arguments sem_syscall {pd} args_bss o _.
 Arguments sem_syscall_s_deref {pd} m o _.
 Arguments sem_syscall_store {pd} o _ _ _.
 
@@ -648,9 +647,9 @@ Qed.
    que ve el oraculo: esa es la hipotesis que descarga el llamador. *)
 Definition extern_args_match name args rets (m : mem) (vargs : values)
   (a : sem_tuple (sc_in_s (ExternFun name args rets))) : Prop :=
-  exists bss,
-    encode_vals [seq eval_atype t | t <- args] vargs = ok bss /\
-    deref_vals m args (list_ltuple a) = ok bss.
+  exists args_bss,
+    encode_vals [seq eval_atype t | t <- args] vargs = ok args_bss /\
+    deref_vals m args (list_ltuple a) = ok args_bss.
 
 (* Puente fuente/stack para externas con arreglos como argumentos y palabras
    como resultados. *)
