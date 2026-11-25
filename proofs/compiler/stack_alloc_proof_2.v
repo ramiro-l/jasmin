@@ -3666,21 +3666,315 @@ Proof.
   by apply: subset_vars_wft_DEF hvs'.(vs_wf_table).(wft_def).
 Qed.
 
+(* Bytes de un arreglo fuente y lectura de la memoria stack en el puntero
+   correspondiente.  [value_in_mem] da la igualdad byte a byte; aca se levanta
+   a [encode_val] / [read_wseq_e]. *)
+Lemma value_in_mem_encode_arr m n (a : WArray.array n) p bss :
+  value_in_mem m (Varr a) (Vword p) ->
+  encode_val (carr n) (Varr a) = ok bss ->
+  read_wseq_e m p n = ok bss.
+Proof.
+  move=> [q [heq hread]] hb.
+  inversion heq; subst q; clear heq.
+  move: hb; rewrite /encode_val /= WArray.castK /= => /mapM_Forall2 hf.
+  rewrite /read_wseq_e.
+  elim: hf => [|i b l l' hi hl ih] /=.
+  + done.
+  + rewrite /read8 /=.
+    have hi' : get_val_byte (Varr a) i = ok b.
+    + rewrite /get_val_byte.
+      move: hi; rewrite /WArray.get /= wsize8 Z.mul_1_r => hi.
+      exact hi.
+    by rewrite (hread _ _ hi') /= ih.
+Qed.
+
+(* La firma stack de los argumentos de una externa solo tiene palabras. *)
+Lemma all_is_cword_extern_args args :
+  all extern_type args ->
+  all is_cword (map eval_atype (map atype_to_reg args)).
+Proof.
+  elim: args => [|t ts ih] //=.
+  move=> h; move: h; rewrite /= => /andP [ht hts].
+  have -> : all is_cword (map eval_atype (map atype_to_reg ts)) = true
+    by apply: ih.
+  by case: t ht => [| |ws len|ws] //=.
+Qed.
+
+(* [deref_vals] coincide con [encode_vals] sobre los argumentos de una externa:
+   los escalares se codifican igual y los arreglos se leen de la memoria a
+   traves del puntero.  De paso se calcula la truncacion a la firma stack. *)
+Lemma deref_vals_encode_args m args vs vs' bss :
+  all extern_type args ->
+  encode_vals (map eval_atype args) vs = ok bss ->
+  Forall3 (value_eq_or_in_mem m) (map (extern_param_of_ty pmap) args) vs vs' ->
+  exists vs'',
+    truncate_vals (map eval_atype (map atype_to_reg args)) vs' = ok vs'' /\
+    deref_vals m args vs'' = ok bss.
+Proof.
+  elim: args vs vs' bss => [|ty args ih].
+  - move=> vs vs' bss _.
+    case: vs => [|v vs].
+    + case: vs' => [|v' vs'].
+      * move=> henc hf.
+        have hb : bss = [::].
+        + by move: henc; rewrite /= => /ok_inj /esym.
+        subst bss.
+        by exists [::].
+      * by move=> _ hf; case/List_Forall3_inv: hf.
+    + by move=> hbss _.
+  - move=> vs vs' bss htyargs.
+    case: ty htyargs => [| |ws len|ws] //=.
+    + (* arreglo: [vs'] tiene un puntero y [deref_vals] lee la memoria *)
+      move=> hargs.
+      case: vs => [|v vs].
+      * move=> henc hf; move: henc; rewrite /= => henc.
+        by discriminate henc.
+      case: vs' => [|v' vs'].
+      * by move=> henc hf; move: hf; rewrite /= => /List_Forall3_inv.
+      move=> hbss hf.
+      move: hbss.
+      case ha: (to_arr (arr_size ws len) v) => [a|e] /=.
+      2: by move=> h; discriminate h.
+      case hbm: (mapM (WArray.get Aligned AAscale U8 a)
+                     (ziota 0 (arr_size ws len))) => [bs|e] /=.
+      2: by move=> h; discriminate h.
+      case hbss0: (encode_vals (map eval_atype args) vs) => [bss0|e] /=.
+      2: by move=> h; discriminate h.
+      move=> hbss.
+      have hbeq : bss = bs :: bss0 by move: hbss => /ok_inj /esym.
+      subst bss.
+      move: hf; rewrite /= => /List_Forall3_inv [hhead htail].
+      move: hhead; rewrite /extern_param_of_ty /= => hhead.
+      have hv : v = Varr a := to_arrI ha. subst v.
+      case: hhead => p [hv' hread]. subst v'.
+      have hin : value_in_mem m (Varr a) (Vword p) by exists p; split.
+      have hcv : encode_val (carr (arr_size ws len)) (Varr a) = ok bs
+        by rewrite /encode_val /= WArray.castK /= hbm.
+      have hrd := value_in_mem_encode_arr hin hcv.
+      have [vs'' [htr hder]] := ih vs vs' bss0 hargs hbss0 htail.
+      have htru : truncate_val (cword Uptr) (Vword p) = ok (Vword p).
+      + by rewrite /truncate_val /= /of_val /= truncate_word_u.
+      exists (Vword p :: vs''); split.
+      * by rewrite /= htru /= htr.
+      * have htp : to_pointer (Vword p) = ok p
+          by rewrite /= truncate_word_u.
+        by rewrite htp /= hrd /= hder /=.
+    + (* palabra: la relacion es igualdad y [encode_val] no cambia al truncar *)
+      move=> hargs.
+      case: vs => [|v vs].
+      * move=> henc hf; move: henc; rewrite /= => henc.
+        by discriminate henc.
+      case: vs' => [|v' vs'].
+      * by move=> henc hf; move: hf; rewrite /= => /List_Forall3_inv.
+      move=> hbss hf.
+      move: hbss.
+      case hw: (to_word ws v) => [w|e] /=.
+      2: by move=> h; discriminate h.
+      case hbss0: (encode_vals (map eval_atype args) vs) => [bss0|e] /=.
+      2: by move=> h; discriminate h.
+      move=> hbss.
+      have hbeq : bss = LE.encode w :: bss0 by move: hbss => /ok_inj /esym.
+      subst bss.
+      have hbs : encode_val (cword ws) v = ok (LE.encode w)
+        by rewrite /encode_val hw.
+      move: hf; rewrite /= => /List_Forall3_inv [hhead htail].
+      move: hhead; rewrite /extern_param_of_ty /= => hhead.
+      have [v2 hv2] := encode_val_truncate_val hbs.
+      have henc := encode_val_truncate_word hv2 (truncate_val_idem hv2).
+      have [vs'' [htr hder]] := ih vs vs' bss0 hargs hbss0 htail.
+      exists (v2 :: vs''); split.
+      * by rewrite /= hhead hv2 /= htr.
+      * change (Let bs := encode_val (cword ws) v2 in
+                Let bss := deref_vals m args vs'' in ok (bs :: bss) =
+                ok (LE.encode w :: bss0)).
+        by rewrite -henc hbs /= hder.
+Qed.
+
+Lemma alloc_extern_argP table rmap vme m0_ s1 s2 ty e e' v :
+  valid_state pmap glob_size rsp rip Slots Addr Writable Align P
+    table rmap vme m0_ s1 s2 ->
+  alloc_extern_arg pmap rmap ty e = ok e' ->
+  sem_pexpr true gd s1 e = ok v ->
+  exists v',
+    sem_pexpr true [::] s2 e' = ok v' /\
+    value_eq_or_in_mem (emem s2) (extern_param_of_ty pmap ty) v v'.
+Proof using Addr Align P Slots Writable asm_op ep glob_size global_data hwf_pmap pmap rip rsp sip spp wsw.
+  move=> hvs.
+  rewrite /alloc_extern_arg.
+  t_xrbindP=> -[rmap2 [bsr e2]] halloc <- hsem.
+  have [v' [hv' hrel]] := alloc_call_arg_aux_uincl hwf_pmap hvs halloc hsem.
+  by exists v'.
+Qed.
+
+Lemma Forall3_map A B C D (f : A -> B) (R : B -> C -> D -> Prop) la lb lc :
+  Forall3 (fun a c d => R (f a) c d) la lb lc ->
+  Forall3 R (map f la) lb lc.
+Proof.
+  elim => [|a b c la0 lb0 lc0 H _ ih].
+  - by constructor.
+  - by constructor.
+Qed.
+
+Lemma alloc_extern_argP_swap table rmap vme m0_ s1 s2 ty e e' v :
+  valid_state pmap glob_size rsp rip Slots Addr Writable Align P
+    table rmap vme m0_ s1 s2 ->
+  alloc_extern_arg pmap rmap ty e = ok e' ->
+  sem_pexpr true gd s1 e = ok v ->
+  exists v',
+    value_eq_or_in_mem (emem s2) (extern_param_of_ty pmap ty) v v' /\
+    sem_pexpr true [::] s2 e' = ok v'.
+Proof using Addr Align P Slots Writable asm_op ep glob_size global_data
+            hwf_pmap pmap rip rsp sip spp wsw.
+  move=> hvs ha hs.
+  have [v' [hs' hrel]] := alloc_extern_argP hvs ha hs.
+  by exists v'; split.
+Qed.
+
+Lemma Forall2_sem_pexprs wdb gd s es vs :
+  List.Forall2 (fun e v => sem_pexpr wdb gd s e = ok v) es vs ->
+  sem_pexprs wdb gd s es = ok vs.
+Proof.
+  move=> hf.
+  elim: hf => {es vs} [|e v es vs he hs ih] /=.
+  + done.
+  rewrite /sem_pexprs; apply/mapM_cons; split; first exact: he.
+  exact: ih.
+Qed.
+
+Lemma alloc_extern_args_aux table rmap vme m0_ s1 s2 args es es' vs :
+  valid_state pmap glob_size rsp rip Slots Addr Writable Align P
+    table rmap vme m0_ s1 s2 ->
+  Forall3 (fun ty e e' => alloc_extern_arg pmap rmap ty e = ok e')
+    args es es' ->
+  List.Forall2 (fun e v => sem_pexpr true gd s1 e = ok v) es vs ->
+  exists vs',
+    sem_pexprs true [::] s2 es' = ok vs' /\
+    Forall3 (value_eq_or_in_mem (emem s2))
+      (map (extern_param_of_ty pmap) args) vs vs'.
+Proof using Addr Align P Slots Writable asm_op ep glob_size global_data
+            hwf_pmap pmap rip rsp sip spp wsw.
+  move=> hvs hargs hsem2.
+  have [vs' [hrel hsem']] :=
+    zip_forall3
+      (P := fun ty e e' => alloc_extern_arg pmap rmap ty e = ok e')
+      (Q := fun e v => sem_pexpr true gd s1 e = ok v)
+      (R := fun ty v v' =>
+        value_eq_or_in_mem (emem s2) (extern_param_of_ty pmap ty) v v')
+      (S := fun e v => sem_pexpr true [::] s2 e = ok v)
+      (fun ty e e' v harg hsem => alloc_extern_argP_swap hvs harg hsem)
+      hargs hsem2.
+  exists vs'; split.
+  - by apply: Forall2_sem_pexprs hsem'.
+  - exact: (Forall3_map hrel).
+Qed.
+
+Lemma alloc_extern_argsP table rmap vme m0_ s1 s2 args es es' vs :
+  valid_state pmap glob_size rsp rip Slots Addr Writable Align P
+    table rmap vme m0_ s1 s2 ->
+  mapM2 (E.stk_ierror_no_var "extern: array argument must be a variable")
+        (alloc_extern_arg pmap rmap) args es = ok es' ->
+  sem_pexprs true gd s1 es = ok vs ->
+  exists vs',
+    sem_pexprs true [::] s2 es' = ok vs' /\
+    Forall3 (value_eq_or_in_mem (emem s2))
+      (map (extern_param_of_ty pmap) args) vs vs'.
+Proof using Addr Align P Slots Writable asm_op ep glob_size global_data
+            hwf_pmap pmap rip rsp sip spp wsw.
+  move=> hvs hmap0 hsem0.
+  have hargs : Forall3
+    (fun ty e e' => alloc_extern_arg pmap rmap ty e = ok e') args es es'.
+  + by move/mapM2_Forall3: hmap0.
+  have hsem2 := mapM_Forall2 hsem0.
+  exact: alloc_extern_args_aux hvs hargs hsem2.
+Qed.
+
 (* Rama [ExternFun] de [alloc_syscallP].  [alloc_syscall] asigna los
-   argumentos ([alloc_extern_arg]: [Pvar] arreglo -> [Plvar] regptr) y los
-   resultados ([alloc_extern_res]).  La correspondencia entre esas vistas y el
-   writeback queda como axioma temporal hasta modelar arreglos en la semantica
-   (fase de arreglos). *)
+   argumentos ([alloc_extern_arg]: arreglo [Pvar] -> [Plvar] regptr, escalares
+   con [alloc_e]) y los resultados ([alloc_lvals]).  La correspondencia entre
+   esas vistas y el writeback se prueba con [exec_externfun_u_s], que relaciona
+   la vista fuente (arreglos como valores) con la vista stack (punteros a
+   memoria). *)
 Lemma alloc_syscall_externP ii rmap rs es rmap2 c table vme name args rets :
-  (Let es' := mapM (alloc_extern_arg pmap) es in
-   Let: (rmap', rs') := fmapM (alloc_extern_res pmap) rmap rs in
+  extern_supported_s args rets ->
+  (Let es' := mapM2 (E.stk_ierror_no_var "extern: array argument must be a variable")
+                    (alloc_extern_arg pmap rmap) args es in
+   Let: (rmap', rs') := alloc_lvals pmap rmap rs rets in
    ok (rmap', [:: MkI ii (Csyscall rs' (ExternFun name args rets) es')])) =
   ok (rmap2, c) ->
   wequiv_rec P P' tt rip sa_spec
     (st_sa_pre table rmap vme)
     [:: MkI ii (Csyscall rs (ExternFun name args rets) es)] c
     (st_sa_pre (remove_binding_lvals table rs) rmap2 vme).
-Proof. Admitted.
+Proof using Addr Align E E0 P P' P'_globs Slots Writable asm_op dc eE ep
+  glob_size global_data hwf_Slots hwf_pmap local_alloc m0 m0' mi mi' pmap
+  rE rip rndE rndE_refl rsp sip spp wE wsw.
+  move=> hsup hmapc.
+  move: hmapc.
+  t_xrbindP=> es' hes [rmap' rs'] hlv hres.
+  move: hres => /ok_inj hres; case: hres => h1 h2; subst rmap2 c.
+  move=> s1 s2 [hvs hstable hext hvalw hvalw'].
+  rewrite /= /sem_syscall !bind_ret_r.
+  rewrite P'_globs.
+  have hsupT : extern_supported_s args rets = true by exact hsup.
+  have hargs : all extern_type args.
+  + by move: hsupT; rewrite /extern_supported_s /extern_supported
+             => /andP [] /andP [].
+  apply: lxrutt_bind_iresult => vs hsem0.
+  have [vs' [hsem' hrel]] := alloc_extern_argsP hvs hes hsem0.
+  rewrite hsem' /=.
+  rewrite bind_ret_l.
+  rewrite /fexec_syscall /mk_fstate /=.
+  rewrite !bind_bind.
+  set RR := fun (r1 r2 : mem * values) =>
+    r1.1 = emem s1 /\ r2.1 = emem s2 /\ r1.2 = r2.2 /\
+    [seq type_of_val v | v <- r1.2] = [seq eval_atype t | t <- rets].
+  apply: (xrutt_bind (RR := RR)).
+  * rewrite /exec_syscall.
+    apply: lxeutt_lrutt_translate_ext.
+    change (lxeutt RR
+      (exec_syscall_u (emem s1) (ExternFun name args rets) vs)
+      (exec_syscall_s (emem s2) (ExternFun name args rets) vs')).
+    case henc: (encode_vals (map eval_atype args) vs) => [bss|e].
+    + have [vs'' [htr hderef]] :=
+        deref_vals_encode_args hargs henc hrel.
+      have [a [htup hltup]] := vals_to_tuple_truncate htr.
+      have hall : all is_cword (sc_in_s (ExternFun name args rets)).
+      + by rewrite /sc_in_s /syscall_sig_s /=;
+           apply: all_is_cword_extern_args.
+      have hcast : sem_syscall_cast (ExternFun name args rets) vs' = ok a.
+      + apply: sem_syscall_cast_ltuple_truncate => //.
+        by rewrite hltup.
+      have hmatch : extern_args_match (name:=name) (args:=args) (rets:=rets)
+                       (emem s2) vs a.
+      + exists bss; split => //.
+        by rewrite hltup.
+      exact: exec_externfun_u_s hsup hcast hmatch.
+    + rewrite /exec_syscall_u /exec_externfun_u /iassert hsupT /= henc /=.
+      rewrite bind_ret_l !bind_throw.
+      apply: lxrutt_throw_l.
+  * move=> [m1 vsr] [m2 vsr2] [hm1 [hm2 [hveq htypes]]].
+    rewrite /= in hm1 hm2 hveq htypes.
+    subst vsr2.
+    rewrite /= /upd_estate /= hm1 hm2.
+    rewrite !bind_ret_l /upd_estate /= !with_mem_same.
+    apply: lxrutt_iresult => s1' hs1'.
+    have [s2' hs2' hvs'] :=
+      alloc_lvalsP (s2:=s2) hwf_Slots.(wfsl_no_overflow)
+        hwf_Slots.(wfsl_disjoint) hwf_Slots.(wfsl_align) hwf_pmap
+        hlv hvs htypes hs1'.
+    exists s2'; first exact hs2'.
+    have hvalw1 : validw (emem s1) =3 validw (emem s1').
+    + exact: write_lvals_validw hs1'.
+    have hvalw2 : validw (emem s2) =3 validw (emem s2').
+    + exact: write_lvals_validw hs2'.
+    split; first exact hvs'.
+    + apply: (stack_stable_trans hstable).
+      exact: write_lvals_stack_stable hs2'.
+    + apply: (valid_state_extend_mem hwf_Slots hvs hext hvs'
+                hvalw1 hvalw2).
+    + by move=> al p sz; rewrite (hvalw al p sz) (hvalw1 al p sz).
+    + by move=> al p sz; rewrite (hvalw' al p sz) (hvalw2 al p sz).
+Qed.
 
 (* TODO: in the long term, try to merge with what is proved about calls *)
 Lemma alloc_syscallP ii rmap rs o es rmap2 c table vme :
@@ -3839,7 +4133,9 @@ Proof using P'_globs hsaparams hwf_pmap hwf_Slots rndE_refl.
   rewrite /= in hm2 *.
   by rewrite (fill_mem_validw_eq hm2).
   }
-  by apply: alloc_syscall_externP.
+  t_xrbindP=> hsup es0 hes [rmap0 rs0] hlv heq.
+  apply: alloc_syscall_externP hsup _.
+  by rewrite hes hlv.
 Qed.
 
 Lemma it_check_cP_aux : forall c1, Pc c1.

@@ -84,6 +84,32 @@ Fixpoint encode_vals (tys : seq ctype) (vs : values) : exec (seq wseq) :=
   | _, _ => type_error
   end.
 
+Lemma encode_val_truncate_word ws v v' v2 :
+  truncate_val (cword ws) v = ok v2 ->
+  truncate_val (cword ws) v' = ok v2 ->
+  encode_val (cword ws) v = encode_val (cword ws) v'.
+Proof.
+  move=> h1 h2.
+  move: h1 => /truncate_val_typeE [w0 [ws' [w' [htr [hv hvt]]]]].
+  subst v.
+  rewrite hvt in h2.
+  have h2' : to_word ws v' = ok w0.
+  + move: h2 => /truncate_val_typeE [w1 [ws2 [w2 [htr2 [hv2 hvt2]]]]].
+    injection hvt2 as <-.
+    subst v'.
+    by rewrite /to_word htr2.
+  by rewrite /encode_val /= htr h2'.
+Qed.
+
+Lemma encode_val_truncate_val ws v bs :
+  encode_val (cword ws) v = ok bs ->
+  exists v2, truncate_val (cword ws) v = ok v2.
+Proof.
+  move=> h; move: h; rewrite /encode_val; t_xrbindP=> w hw hbs.
+  exists (Vword w).
+  by rewrite /truncate_val /of_val hw /=.
+Qed.
+
 Definition val_of_wseq (t : ctype) (bs : wseq) : exec value :=
   match t with
   | cword ws => ok (Vword (LE.decode ws bs))

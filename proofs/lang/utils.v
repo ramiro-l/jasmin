@@ -732,6 +732,28 @@ Lemma Forall3_size A B C (R : A -> B -> C -> Prop) l1 l2 l3 :
   size l1 = size l2 /\ size l1 = size l3.
 Proof. by elim {l1 l2 l3} => // a b c l1 l2 l3 _ _ /= [<- <-]. Qed.
 
+Lemma zip_forall3 A B C D E
+  (P : A -> B -> C -> Prop) (Q : B -> D -> Prop)
+  (R : A -> D -> E -> Prop) (S : C -> E -> Prop) :
+  (forall a b c d, P a b c -> Q b d -> exists e, R a d e /\ S c e) ->
+  forall la lb lc ld,
+    Forall3 P la lb lc ->
+    List.Forall2 Q lb ld ->
+    exists le, Forall3 R la ld le /\ List.Forall2 S lc le.
+Proof.
+  move=> H la lb lc ld H3 H2.
+  move: la lc ld H3 H2.
+  elim: lb => [|b lb ih] la lc ld H3 H2.
+  - inversion H2; subst; clear H2.
+    inversion H3; subst; clear H3.
+    exists [::]; split; constructor.
+  - inversion H2; subst; clear H2.
+    inversion H3; subst; clear H3.
+    have [e [HeR HeS]] := H a b c y H5 H4.
+    have [le [HleR HleS]] := ih la0 lc0 l' H8 H6.
+    exists (e :: le); split; by constructor.
+Qed.
+
 (* Reasoning with Forall *)
 (* -------------------------------------------------------------- *)
 

@@ -623,6 +623,16 @@ Proof.
   by move=> _ _; rewrite /truncate_val /= truncate_word_u.
 Qed.
 
+Lemma truncate_vals_idem ty vs vs' :
+  truncate_vals ty vs = ok vs' ->
+  truncate_vals ty vs' = ok vs'.
+Proof.
+  move=> /mapM2_Forall3 hf.
+  elim: hf => {ty vs vs'} [|t v v' ty vs vs' htr _ ih] /=.
+  + done.
+  by rewrite (truncate_val_idem htr) ih.
+Qed.
+
 (* Los valores que devuelve [truncate_val] son canonicos: se pueden volver a
    interpretar con [of_val] y reconstruir con [to_val] sin cambios. *)
 Lemma truncate_val_canonical ty v v' :
@@ -1102,3 +1112,50 @@ Qed.
 Definition sem_tuple_of_values
   (ts : seq ctype) (vs : values) : exec (sem_tuple ts) :=
   app_sopn ts (sem_prod_ok ts (sem_prod_tuple ts)) vs.
+
+Lemma app_sopn_sem_prod_app T U ts (o : sem_prod ts T) (f : T -> U) (vs : seq value) :
+  app_sopn ts (sem_prod_ok ts (sem_prod_app o f)) vs =
+  Let t := app_sopn ts (sem_prod_ok ts o) vs in ok (f t).
+Proof.
+  elim: ts o vs => [|ty ts ih] o [|v vs] /=.
+  + by [].
+  + by [].
+  + by [].
+  case: (of_val ty v) => [v'|e] /=.
+  + by rewrite (ih (o v') vs).
+  + by [].
+Qed.
+
+Lemma sem_tuple_of_values_cons ty ts v vs :
+  sem_tuple_of_values (ty :: ts) (v :: vs) =
+  Let x := of_val ty v in
+  Let xs := sem_tuple_of_values ts vs in
+  ok (add_tuple (@sem_prod_id ty x) xs).
+Proof.
+  rewrite /sem_tuple_of_values /sem_prod_tuple /= /app_sopn /=.
+  rewrite -/sem_prod_tuple.
+  change (Let v0 := of_val ty v in app_sopn ts (sem_prod_ok ts (sem_prod_app (sem_prod_tuple ts) (fun x => add_tuple (@sem_prod_id ty v0) x))) vs = Let x := of_val ty v in Let xs := app_sopn ts (sem_prod_ok ts (sem_prod_tuple ts)) vs in ok (add_tuple (@sem_prod_id ty x) xs)).
+  case: (of_val ty v) => [v0|e] /=.
+  + rewrite (@app_sopn_sem_prod_app (sem_tuple ts) (sem_tuple (ty::ts)) ts (sem_prod_tuple ts) (fun x => add_tuple (@sem_prod_id ty v0) x) vs).
+    by [].
+  + by [].
+Qed.
+
+Lemma sem_tuple_of_values_ltuple_cword ts (a : sem_tuple ts) :
+  all is_cword ts ->
+  sem_tuple_of_values ts (list_ltuple a) = ok a.
+Proof.
+  move: a; elim: ts => [|t ts ih] a /=.
+  + by case: a.
+  move=> /andP [ht hts].
+  move: a; case: t ht => [| |n|ws] //= _ a.
+  move: ih hts; case: ts a => [|t1 ts] a ih hts.
+  + rewrite /list_ltuple /= sem_tuple_of_values_cons /= truncate_word_u /=.
+    by [].
+  + rewrite /list_ltuple /= sem_tuple_of_values_cons /= truncate_word_u /=.
+    fold list_ltuple.
+    change (Let xs := sem_tuple_of_values (t1 :: ts) (list_ltuple (ts:=t1::ts) a.2) in ok (a.1, xs) = ok a).
+    rewrite (ih a.2 hts).
+    case: a => x xs /=.
+    by [].
+Qed.

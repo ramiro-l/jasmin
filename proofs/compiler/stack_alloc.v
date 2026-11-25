@@ -1649,30 +1649,20 @@ Definition alloc_call (sao_caller:stk_alloc_oracle_t) rmap rs fn es :=
      Csyscall [::xp] (getrandom len) [::p, xlen]
 *)
 
-(* Los arreglos que viajan como argumentos de una externa se pasan por puntero. *)
-Definition alloc_extern_arg (e:pexpr) : cexec pexpr :=
-  match e with
-  | Pvar x =>
-    if is_aarr (vtype x.(gv)) then
-      Let p := get_regptr x.(gv) in
-      ok (Plvar p)
-    else ok e
-  | _ => ok e
+(* Parametros de una externa: los arreglos viajan como reg ptr; los escalares
+   quedan como variables de registro. *)
+Definition extern_param_of_ty (ty : atype) : option param_info :=
+  match ty with
+  | aarr _ _ =>
+      Some {| pp_ptr := pmap.(vrsp); pp_writable := false; pp_align := U8 |}
+  | _ => None
   end.
 
-(* Los arreglos que devuelve una externa se escriben en el arreglo destino;
-   su puntero queda como resultado. *)
-Definition alloc_extern_res rmap (r:lval) :=
-  match r with
-  | Lvar x =>
-    if is_aarr (vtype x) then
-      Let p := get_regptr x in
-      let sr := sub_region_full x
-        {| r_slot := x; r_align := Uptr; r_writable := true |} in
-      ok (set_move rmap x sr Valid, Lvar p)
-    else ok (rmap, r)
-  | _ => ok (rmap, r)
-  end.
+(* Los argumentos de una externa se asignan igual que los de un llamado:
+   arreglos -> puntero, escalares -> variable tal cual. *)
+Definition alloc_extern_arg rmap (ty : atype) (e : pexpr) : cexec pexpr :=
+  Let r := alloc_call_arg_aux rmap rmap (extern_param_of_ty ty) e in
+  ok r.2.2.
 
 Definition alloc_syscall ii rmap rs o es :=
   add_iinfo ii
@@ -1701,9 +1691,12 @@ Definition alloc_syscall ii rmap rs o es :=
     | _, _ =>
       Error (stk_ierror_no_var "randombytes: invalid args or result")
     end
-  | ExternFun _ _ _ =>
-        Let es := mapM alloc_extern_arg es in
-        Let: (rmap, rs) := fmapM alloc_extern_res rmap rs in
+  | ExternFun _ args rets =>
+        Let _ := assert (extern_supported_s args rets)
+                        (stk_ierror_no_var "extern: unsupported signature") in
+        Let es := mapM2 (stk_ierror_no_var "extern: array argument must be a variable")
+                        (alloc_extern_arg rmap) args es in
+        Let: (rmap, rs) := alloc_lvals rmap rs rets in
         ok (rmap, [:: MkI ii (Csyscall rs o es)])
   end.
 

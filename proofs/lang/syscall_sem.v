@@ -324,6 +324,13 @@ Definition sc_out_s o :=
 Definition sem_syscall_cast o : values -> exec (sem_tuple (sc_in_s o)) :=
   sem_tuple_of_values (sc_in_s o).
 
+Lemma sem_syscall_cast_ltuple o (a : sem_tuple (sc_in_s o)) :
+  all is_cword (sc_in_s o) ->
+  sem_syscall_cast o (list_ltuple a) = ok a.
+Proof.
+  by move=> h; rewrite /sem_syscall_cast; apply: sem_tuple_of_values_ltuple_cword.
+Qed.
+
 (* LEMA: Si dos listas de argumentos son similares (values_uincl) y puedo
          convertir la primera a la firma de entrada de stack, entonces puedo
          convertir la segunda a la misma firma.  La firma de entrada de stack
@@ -595,6 +602,20 @@ Proof.
   have hvs : vs2 = vargs'' by move: h1 => [<-].
   rewrite hvs in h2.
   exact: truncate_val_app_sopn h2 happ.
+Qed.
+
+Lemma sem_syscall_cast_ltuple_truncate o vs' (a : sem_tuple (sc_in_s o)) :
+  all is_cword (sc_in_s o) ->
+  truncate_vals (sc_in_s o) vs' = ok (list_ltuple a) ->
+  sem_syscall_cast o vs' = ok a.
+Proof.
+  move=> hc htr.
+  refine (@sem_syscall_cast_truncate o
+            (list_ltuple (ts:=sc_in_s o) a) vs'
+            (list_ltuple (ts:=sc_in_s o) a) a _ _ _).
+  - exact: (truncate_vals_idem htr).
+  - exact htr.
+  - by apply: sem_syscall_cast_ltuple hc.
 Qed.
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
