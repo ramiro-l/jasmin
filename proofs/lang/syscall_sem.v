@@ -93,7 +93,8 @@ Definition exec_getrandom_u len vs : itree E values :=
   a <- iresult (WArray.fill len bs);;
   Ret [:: Varr a].
 
-(* SEMANTICA: Definimos la semantica de las funciones externas *)
+(* SEMANTICA: Definimos la semantica de las funciones externas, los arreglos
+              no inicializados fallan en encode_vals                          *)
 Definition exec_externfun_u name args rets vs : itree E values :=
   iassert (extern_supported args rets) ErrType;;
   args_bss <- iresult (encode_vals [seq eval_atype t | t <- args] vs);;
