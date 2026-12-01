@@ -7,6 +7,7 @@ ASM_DIR=build/asm
 OBJ_DIR=build/obj
 OUT_TMP=build/out.txt
 EXPECTED=expected.txt
+EXPECTED_ASM=expected.asm
 
 BIN=main.exe
 JAZZ_ASM=$(ASM_DIR)/jasmin_main.s
@@ -26,6 +27,11 @@ run: all
 check: all
 	./$(BIN) > $(OUT_TMP)
 	diff -u $(EXPECTED) $(OUT_TMP) && rm $(OUT_TMP)
+	diff -u $(EXPECTED_ASM) $(JAZZ_ASM)
+
+update-expected: all
+	./$(BIN) > $(EXPECTED)
+	cp $(JAZZ_ASM) $(EXPECTED_ASM)
 
 clean:
 	rm -rf build $(BIN)

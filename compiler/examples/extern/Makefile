@@ -1,6 +1,6 @@
 DIRS := $(patsubst %/Makefile,%,$(wildcard */Makefile))
 
-.PHONY: global all check clean
+.PHONY: global all check clean update-expected
 
 global: all check
 
@@ -41,6 +41,13 @@ check:
 	echo ""; \
 	printf '  >  TOTAL=%s  OK=%s  FAIL=%s\n' "$$total" "$$ok" "$$fail"; \
 	echo ""
+
+update-expected:
+	@fail=0; \
+	for d in $(DIRS); do \
+	  $(MAKE) -s -C $$d update-expected || fail=1; \
+	done; \
+	exit $$fail
 
 clean:
 	@for d in $(DIRS); do $(MAKE) -s -C $$d clean; done
