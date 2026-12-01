@@ -112,7 +112,9 @@ Qed.
 
 Definition val_of_wseq (t : ctype) (bs : wseq) : exec value :=
   match t with
-  | cword ws => ok (Vword (LE.decode ws bs))
+  | cword ws =>
+      Let _ := assert (size bs == Z.to_nat (wsize_size ws)) ErrType in
+      ok (Vword (LE.decode ws bs))
   | carr n   => Let a := WArray.fill n bs in ok (Varr a)
   | _        => type_error
   end.
@@ -132,7 +134,7 @@ Lemma val_of_wseq_type t bs v :
 Proof.
   case: t => [| | n | ws] //=.
   - t_xrbindP=> a _ <-. done.
-  by move=> [] <-.
+  by t_xrbindP=> _ <-.
 Qed.
 
 Lemma vals_of_wseqs_types tys bss vs :
@@ -156,7 +158,7 @@ Proof.
   case: t => [| | n | ws] //=.
   - t_xrbindP=> a ha <-.
     by rewrite /truncate_val /= /of_val /= WArray.castK.
-  by move=> [] <-; rewrite /truncate_val /= /of_val /= truncate_word_u.
+  by t_xrbindP=> _ <-; rewrite /truncate_val /= /of_val /= truncate_word_u.
 Qed.
 
 Lemma truncate_vals_cons t ts v vs :
