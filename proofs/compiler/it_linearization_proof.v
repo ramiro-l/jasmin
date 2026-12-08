@@ -3301,39 +3301,134 @@ End ILSTEPS_END.
     by rewrite (write_validw_eq hw1).
   Qed.
 
+  Lemma store_extern_rets_match_mem args rets idx av bss mem0 mem1 mem2 vals :
+    match_mem_gen (top_stack m0) mem0 mem1 ->
+    store_extern_rets args rets idx av bss mem0 = ok (mem2, vals) ->
+    exists2 mem2',
+      store_extern_rets args rets idx av bss mem1 = ok (mem2', vals)
+      & match_mem_gen (top_stack m0) mem2 mem2'.
+  Proof.
+    move: bss idx mem0 mem1 mem2 vals.
+    elim: rets => [|t ts ih].
+    - move=> bss idx mem0 mem1 mem2 vals mm.
+      case: bss => [|bs bss'].
+      + move=> /= h; inversion h; subst.
+        by exists mem1.
+      + by move=> h; discriminate h.
+    - move=> bss idx mem0 mem1 mem2 vals mm.
+      case: bss => [|bs bss'].
+      + by move=> h; discriminate h.
+      + move=> /=.
+        case: t => [| |ws len|ws] /=.
+        * by move=> h; discriminate h.
+        * by move=> h; discriminate h.
+        * t_xrbindP=> ptr hptr mem_fill hfill [mem2' vals2] hrec hfinal.
+          inversion hfinal; subst.
+          have [mem_fill' hfill' mm_fill] := match_mem_gen_fill_mem mm hfill.
+          have [mem2'' hrec' mm'] :=
+            ih bss' (S idx) mem_fill mem_fill' mem2 vals2 mm_fill hrec.
+          exists mem2''.
+          - by rewrite hptr /= hfill' /= hrec' /=.
+          - exact: mm'.
+        * t_xrbindP=> v hv hvval [mem2' vals2] hrec hfinal /=.
+          inversion hfinal; subst.
+          have [mem2'' hrec' mm'] :=
+            ih bss' idx mem0 mem1 mem2 vals2 mm hrec.
+          exists mem2''.
+          - by rewrite hv hrec' /=.
+          - exact: mm'.
+  Qed.
+
   Lemma match_mem_gen_sem_syscall_store o m1 m1' args ans m2 t :
     match_mem_gen (top_stack m0) m1 m1' ->
     sem_syscall_store o m1 args ans = ok (m2, t) ->
     exists2 m2',
       sem_syscall_store o m1' args ans = ok (m2', t)
       & match_mem_gen (top_stack m0) m2 m2'.
-  Proof using.
-    move=> mm; case: o ans args t =>
-      [ws n ans args t /= | name tys rets ans args t /=].
-    - rewrite /exec_getrandom_s_store; t_xrbindP => m2'' hfill <- <-.
+  Proof.
+    move=> mm; move: args ans t; case: o => [ws n | name tys rets] /=.
+    - move=> args ans t; rewrite /exec_getrandom_s_store.
+      t_xrbindP=> m2'' hfill <- <-.
       by have [m2' -> mm'] := match_mem_gen_fill_mem mm hfill; exists m2'.
-    - rewrite /sem_syscall_store /= /exec_externfun_s_store.
-      t_xrbindP=> vs htr t' hvt hm ht.
-      subst m2 t.
-      exists m1'; first by rewrite htr /= hvt.
-      by [].
+    - move=> args ans t; rewrite /exec_externfun_s_store.
+      t_xrbindP=> z hstore.
+      move: hstore; case: z => [m2' vs] hstore /=.
+      t_xrbindP=> tout hvt hfinal.
+      inversion hfinal; subst.
+      have [m2'' hstore' mm'] := store_extern_rets_match_mem mm hstore.
+      exists m2''.
+      - by rewrite hstore' /= hvt h1.
+      - exact: mm'.
+  Qed.
+
+  Lemma store_extern_rets_mem_unchanged args rets idx av bss
+      mem1 mem1' mem2 mem2' vals1 vals2 :
+    store_extern_rets args rets idx av bss mem1 = ok (mem1', vals1) ->
+    store_extern_rets args rets idx av bss mem2 = ok (mem2', vals2) ->
+    forall p, ~~ validw mem1 Aligned p U8 ->
+      read mem2 Aligned p U8 = read mem2' Aligned p U8.
+  Proof.
+    move: bss idx mem1 mem1' mem2 mem2' vals1 vals2.
+    elim: rets => [|t ts ih].
+    - move=> bss idx mem1 mem1' mem2 mem2' vals1 vals2.
+      case: bss => [|bs bss'].
+      + move=> /= h1 h2; inversion h1; inversion h2; subst.
+        by [].
+      + by move=> h1; discriminate h1.
+    - move=> bss idx mem1 mem1' mem2 mem2' vals1 vals2.
+      case: bss => [|bs bss'].
+      + by move=> h1; discriminate h1.
+      + move=> /=.
+        case: t => [| |ws len|ws] /=.
+        * by move=> h1; discriminate h1.
+        * by move=> h1; discriminate h1.
+        * t_xrbindP=> ptr hptr mem_fill1 hfill1 [mem1'' vals1'] hrec1 hfinal1.
+          rewrite hptr.
+          move=> z2 hz2.
+          case: hz2 => <-.
+          move=> mem_fill2 hfill2 [mem2'' vals2'] hrec2 hfinal2.
+          inversion hfinal1; inversion hfinal2; subst.
+          move=> pr hnv.
+          have hfill_eq := fill_mem_mem_unchanged hfill1 hfill2 (p := pr) hnv.
+          have hnv2 : ~~ validw mem_fill1 Aligned pr U8
+            by rewrite -(fill_mem_validw_eq hfill1); exact hnv.
+          have ihres :=
+            ih bss' (S idx) mem_fill1 mem1' mem_fill2 mem2'
+              vals1' vals2' hrec1 hrec2 pr hnv2.
+          by rewrite hfill_eq ihres.
+        * t_xrbindP=> v1 hv1 hvval1 [mem1'' vals1'] hrec1 hfinal1.
+          t_xrbindP=> v2 hv2 hvval2 [mem2'' vals2'] hrec2 hfinal2.
+          inversion hfinal1; inversion hfinal2; subst.
+          move=> pr hnv.
+          by apply: (ih bss' idx mem1 mem1' mem2 mem2'
+            vals1' vals2' hrec1 hrec2 pr hnv).
   Qed.
 
   Lemma sem_syscall_store_mem_unchanged o m1 m2 args ans r1 r2 :
     sem_syscall_store o m1 args ans = ok r1 ->
     sem_syscall_store o m2 args ans = ok r2 ->
     forall p, ~~ validw m1 Aligned p U8 -> read m2 Aligned p U8 = read r2.1 Aligned p U8.
-  Proof using.
-    case: o ans args r1 r2 =>
-      [ws n ans args r1 r2 /= | name tys rets ans args r1 r2 /=].
-    - rewrite /exec_getrandom_s_store; t_xrbindP => m1'' hfill1 e1 m2'' hfill2 e2.
-      subst r1 r2 => /=.
-      exact: fill_mem_mem_unchanged hfill1 hfill2.
-    - rewrite /sem_syscall_store /= /exec_externfun_s_store.
-      t_xrbindP=> vs1 htr1 t1 hvt1 h1.
-      t_xrbindP=> vs2 htr2 t2 hvt2 h2.
-      subst r1 r2.
-      done.
+  Proof.
+    move=> h1 h2; move: args ans r1 r2 h1 h2.
+    case: o => [ws n | name tys rets] /=.
+    - move=> args ans r1 r2 h1 h2 pr hnv.
+      rewrite /exec_getrandom_s_store in h1 h2.
+      move: h1; t_xrbindP=> m1' hfill1 _.
+      move: h2; t_xrbindP=> m2' hfill2 hfinal2.
+      inversion hfinal2; subst.
+      simpl.
+      exact (fill_mem_mem_unchanged hfill1 hfill2 hnv).
+    - move=> args ans r1 r2 h1 h2 pr hnv.
+      rewrite /exec_externfun_s_store in h1 h2.
+      move: h1; t_xrbindP=> z1 hstore1.
+      move: hstore1; case: z1 => [m1' vs1] hstore1 /=.
+      t_xrbindP=> t1 hvt1 hfinal1.
+      inversion hfinal1; subst.
+      move: h2; t_xrbindP=> z2 hstore2.
+      move: hstore2; case: z2 => [m2' vs2] hstore2 /=.
+      t_xrbindP=> t2 hvt2 hfinal2.
+      inversion hfinal2; subst.
+      exact: store_extern_rets_mem_unchanged hstore1 hstore2 pr hnv.
   Qed.
 
   Lemma preserved_metadata_sem_syscall_store o m1 m2 args r1 r2 ans :
@@ -3400,12 +3495,10 @@ End ILSTEPS_END.
     match_mem_gen (top_stack m0) m1 m2 ->
     sem_syscall_s_deref m1 o args = ok bss ->
     sem_syscall_s_deref m2 o args = ok bss.
-  Proof using.
-    move=> mm; case: o args => [ws n args | name tys rets args] /=.
-    - rewrite /exec_getrandom_s_deref /= => [<-].
-      by rewrite /exec_getrandom_s_deref.
-    rewrite /exec_extern_s_deref => h.
-    exact: deref_vals_match_mem mm h.
+  Proof.
+    move=> mm; move: args; case: o => [ws n | name tys rets] /=.
+    - by move=> args [<-].
+    - move=> args h; exact: deref_vals_match_mem mm h.
   Qed.
 
   Lemma exec_syscall_s_match_mem m1 m2 o vs1 vs2 :

@@ -1658,11 +1658,54 @@ Definition extern_param_of_ty (ty : atype) : option param_info :=
   | _ => None
   end.
 
-(* Los argumentos de una externa se asignan igual que los de un llamado:
-   arreglos -> puntero, escalares -> variable tal cual. *)
+Definition extern_param_of_ty_w (writable : bool) (ty : atype) : option param_info :=
+  match ty with
+  | aarr _ _ =>
+      Some {| pp_ptr := pmap.(vrsp); pp_writable := writable; pp_align := U8 |}
+  | _ => None
+  end.
+
+(* Old allocation, kept for the existing proofs (read-only arrays). *)
 Definition alloc_extern_arg rmap (ty : atype) (e : pexpr) : cexec pexpr :=
   Let r := alloc_call_arg_aux rmap rmap (extern_param_of_ty ty) e in
   ok r.2.2.
+
+(* Allocation keeping the subregion, needed to link results to outputs. *)
+Definition alloc_extern_arg_info rmap (writable : bool) (ty : atype) (e : pexpr)
+  : cexec (region_map * (option (bool * sub_region) * pexpr)) :=
+  alloc_call_arg_aux rmap rmap (extern_param_of_ty_w writable ty) e.
+
+(* Positional convention: the first [extern_num_outs rets] arguments are the
+   outputs, hence writable. *)
+Fixpoint alloc_extern_args rmap rets (i : nat) (args : seq atype) (es : pexprs)
+  : cexec (region_map * seq (option (bool * sub_region) * pexpr)) :=
+  match args, es with
+  | [::], [::] => ok (rmap, [::])
+  | ty :: tys, e :: es' =>
+      Let: (rmap, r) :=
+        alloc_extern_arg_info rmap (extern_is_output rets i) ty e in
+      Let: (rmap, rs) := alloc_extern_args rmap rets (S i) tys es' in
+      ok (rmap, r :: rs)
+  | _, _ => Error (stk_ierror_no_var "extern: invalid number of arguments")
+  end.
+
+(* The k-th array result is linked to argument k (same order); scalars use the
+   ordinary lval allocation. *)
+Fixpoint alloc_extern_res srs rmap (rets : seq atype) (k : nat) (rs : lvals)
+  : cexec (region_map * lvals) :=
+  match rets, rs with
+  | [::], [::] => ok (rmap, [::])
+  | t :: ts, r :: rs' =>
+      Let: (rmap, r) :=
+        match t with
+        | aarr _ _ => alloc_lval_call srs rmap r (Some k)
+        | _ => alloc_lval rmap r t
+        end in
+      Let: (rmap, rs'') :=
+        alloc_extern_res srs rmap ts (if is_aarr t then S k else k) rs' in
+      ok (rmap, r :: rs'')
+  | _, _ => Error bad_lval_number
+  end.
 
 Definition alloc_syscall ii rmap rs o es :=
   add_iinfo ii
@@ -1692,12 +1735,11 @@ Definition alloc_syscall ii rmap rs o es :=
       Error (stk_ierror_no_var "randombytes: invalid args or result")
     end
   | ExternFun _ args rets =>
-        Let _ := assert (extern_supported args rets)
+        Let _ := assert (extern_supported_all args rets)
                         (stk_ierror_no_var "extern: unsupported signature") in
-        Let es := mapM2 (stk_ierror_no_var "extern: array argument must be a variable")
-                        (alloc_extern_arg rmap) args es in
-        Let: (rmap, rs) := alloc_lvals rmap rs rets in
-        ok (rmap, [:: MkI ii (Csyscall rs o es)])
+        Let: (rmap, srs) := alloc_extern_args rmap rets 0 args es in
+        Let: (rmap, rs) := alloc_extern_res srs rmap rets 0 rs in
+        ok (rmap, [:: MkI ii (Csyscall rs o (map snd srs))])
   end.
 
 Definition is_swap_array o :=

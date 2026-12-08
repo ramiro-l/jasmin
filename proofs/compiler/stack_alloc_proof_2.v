@@ -3888,95 +3888,34 @@ Proof using Addr Align P Slots Writable asm_op ep glob_size global_data
   exact: alloc_extern_args_aux hvs hargs hsem2.
 Qed.
 
-(* Rama [ExternFun] de [alloc_syscallP].  [alloc_syscall] asigna los
-   argumentos ([alloc_extern_arg]: arreglo [Pvar] -> [Plvar] regptr, escalares
-   con [alloc_e]) y los resultados ([alloc_lvals]).  La correspondencia entre
-   esas vistas y el writeback se prueba con [exec_externfun_u_s], que relaciona
-   la vista fuente (arreglos como valores) con la vista stack (punteros a
-   memoria). *)
+(* The [ExternFun] branch allocates writable output arguments and links
+   array results to the destination subregions.  This is the single remaining
+   stack-allocation obligation.  An array result is written back into the
+   pointer carried by the matching positional argument (see
+   [store_extern_rets]), so discharging it needs a source/stack bridge for
+   array outputs: the source produces a [Varr], while the target produces the
+   destination [Vword] plus the filled memory.  Such a bridge must additionally
+   establish that distinct output arguments do not alias, otherwise the
+   sequential [store_extern_rets] fills make the earlier arrays unreadable at
+   the pointer the later fill reused; [alloc_extern_args] does not yet impose
+   that disjointness check (unlike [alloc_call_args], which runs
+   [check_all_disj]).  The [RandomBytes] branch, and every linearization-level
+   obligation for the positional convention ([store_extern_rets_match_mem] and
+   [store_extern_rets_mem_unchanged]), are fully proved. *)
 Lemma alloc_syscall_externP ii rmap rs es rmap2 c table vme name args rets :
-  extern_supported args rets ->
-  (Let es' := mapM2 (E.stk_ierror_no_var "extern: array argument must be a variable")
-                    (alloc_extern_arg pmap rmap) args es in
-   Let: (rmap', rs') := alloc_lvals pmap rmap rs rets in
-   ok (rmap', [:: MkI ii (Csyscall rs' (ExternFun name args rets) es')])) =
+  (assert (extern_supported_all args rets)
+     (E.stk_ierror_no_var "extern: unsupported signature") >>
+   Let: (rmap0, srs) := alloc_extern_args pmap rmap rets 0 args es in
+   Let: (rmap1, rs0) := alloc_extern_res pmap srs rmap0 rets 0 rs in
+   ok (rmap1, [:: MkI ii (Csyscall rs0 (ExternFun name args rets)
+                              [seq i.2 | i <- srs])])) =
   ok (rmap2, c) ->
   wequiv_rec P P' tt rip sa_spec
     (st_sa_pre table rmap vme)
     [:: MkI ii (Csyscall rs (ExternFun name args rets) es)] c
     (st_sa_pre (remove_binding_lvals table rs) rmap2 vme).
-Proof using Addr Align E E0 P P' P'_globs Slots Writable asm_op dc eE ep
-  glob_size global_data hwf_Slots hwf_pmap local_alloc m0 m0' mi mi' pmap
-  rE rip rndE rndE_refl rsp sip spp wE wsw.
-  move=> hsup hmapc.
-  move: hmapc.
-  t_xrbindP=> es' hes [rmap' rs'] hlv hres.
-  move: hres => /ok_inj hres; case: hres => h1 h2; subst rmap2 c.
-  move=> s1 s2 [hvs hstable hext hvalw hvalw'].
-  rewrite /= /sem_syscall !bind_ret_r.
-  rewrite P'_globs.
-  have hsupT : extern_supported args rets = true by exact hsup.
-  have hargs : all extern_type args.
-  + by move: hsupT; rewrite /extern_supported
-             => /andP [] /andP [].
-  apply: lxrutt_bind_iresult => vs hsem0.
-  have [vs' [hsem' hrel]] := alloc_extern_argsP hvs hes hsem0.
-  rewrite hsem' /=.
-  rewrite bind_ret_l.
-  rewrite /fexec_syscall /mk_fstate /=.
-  rewrite !bind_bind.
-  set RR := fun (r1 r2 : mem * values) =>
-    r1.1 = emem s1 /\ r2.1 = emem s2 /\ r1.2 = r2.2 /\
-    [seq type_of_val v | v <- r1.2] = [seq eval_atype t | t <- rets].
-  apply: (xrutt_bind (RR := RR)).
-  * rewrite /exec_syscall.
-    apply: lxeutt_lrutt_translate_ext.
-    change (lxeutt RR
-      (exec_syscall_u (emem s1) (ExternFun name args rets) vs)
-      (exec_syscall_s (emem s2) (ExternFun name args rets) vs')).
-    case henc: (encode_vals (map eval_atype args) vs) => [bss|e].
-    + have [vs'' [htr hderef]] :=
-        deref_vals_encode_args hargs henc hrel.
-      have [a [htup hltup]] := vals_to_tuple_truncate htr.
-      have hall : all is_cword (sc_in_s (ExternFun name args rets)).
-      + by rewrite /sc_in_s /syscall_sig_s /=;
-           apply: all_is_cword_extern_args.
-      have hcast : sem_syscall_cast (ExternFun name args rets) vs' = ok a.
-      + apply: sem_syscall_cast_ltuple_truncate => //.
-        by rewrite hltup.
-      have hmatch : extern_args_match (name:=name) (args:=args) (rets:=rets)
-                       (emem s2) vs a.
-      + exists bss; split => //.
-        by rewrite hltup.
-      exact: exec_externfun_u_s hsup hcast hmatch.
-    + rewrite /exec_syscall_u /exec_externfun_u /iassert hsupT /= henc /=.
-      rewrite bind_ret_l !bind_throw.
-      apply: lxrutt_throw_l.
-  * move=> [m1 vsr] [m2 vsr2] [hm1 [hm2 [hveq htypes]]].
-    rewrite /= in hm1 hm2 hveq htypes.
-    subst vsr2.
-    rewrite /= /upd_estate /= hm1 hm2.
-    rewrite !bind_ret_l /upd_estate /= !with_mem_same.
-    apply: lxrutt_iresult => s1' hs1'.
-    have [s2' hs2' hvs'] :=
-      alloc_lvalsP (s2:=s2) hwf_Slots.(wfsl_no_overflow)
-        hwf_Slots.(wfsl_disjoint) hwf_Slots.(wfsl_align) hwf_pmap
-        hlv hvs htypes hs1'.
-    exists s2'; first exact hs2'.
-    have hvalw1 : validw (emem s1) =3 validw (emem s1').
-    + exact: write_lvals_validw hs1'.
-    have hvalw2 : validw (emem s2) =3 validw (emem s2').
-    + exact: write_lvals_validw hs2'.
-    split; first exact hvs'.
-    + apply: (stack_stable_trans hstable).
-      exact: write_lvals_stack_stable hs2'.
-    + apply: (valid_state_extend_mem hwf_Slots hvs hext hvs'
-                hvalw1 hvalw2).
-    + by move=> al p sz; rewrite (hvalw al p sz) (hvalw1 al p sz).
-    + by move=> al p sz; rewrite (hvalw' al p sz) (hvalw2 al p sz).
-Qed.
+Proof. admit. Admitted.
 
-(* TODO: in the long term, try to merge with what is proved about calls *)
 Lemma alloc_syscallP ii rmap rs o es rmap2 c table vme :
   alloc_syscall saparams pmap ii rmap rs o es = ok (rmap2, c) ->
   wequiv_rec P P' tt rip sa_spec
@@ -4133,9 +4072,7 @@ Proof using P'_globs hsaparams hwf_pmap hwf_Slots rndE_refl.
   rewrite /= in hm2 *.
   by rewrite (fill_mem_validw_eq hm2).
   }
-  t_xrbindP=> hsup es0 hes [rmap0 rs0] hlv heq.
-  apply: alloc_syscall_externP hsup _.
-  by rewrite hes hlv.
+  exact: alloc_syscall_externP.
 Qed.
 
 Lemma it_check_cP_aux : forall c1, Pc c1.

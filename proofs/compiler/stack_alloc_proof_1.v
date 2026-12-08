@@ -7067,6 +7067,174 @@ Proof.
   by apply incl_status_clear_status_idempotent.
 Qed.
 
+Lemma wfr_VARS_ZONE_alloc_extern_args rmap rets i args es rmap2 srs vars :
+  alloc_extern_args pmap rmap rets i args es = ok (rmap2, srs) ->
+  wfr_VARS_ZONE vars rmap ->
+  wfr_VARS_ZONE vars rmap2 /\
+  List.Forall (fun bsr =>
+    forall b sr, bsr = Some (b, sr) -> wf_vars_zone vars sr.(sr_zone))
+    (map fst srs).
+Proof.
+  move: i rmap rmap2 srs es.
+  elim: args => [|ty tys ih].
+  - move=> i rmap rmap2_out srs_out es. case: es => [|e es] //=.
+    by move=> [<- <-]; split; [|constructor].
+  - move=> i rmap rmap2_out srs_out es. case: es => [|e es] //=.
+    case harg: (alloc_extern_arg_info pmap rmap (extern_is_output rets i) ty e)
+      => [[rmap0 r]|err] /=.
+    + case hargs: (alloc_extern_args pmap rmap0 rets (S i) tys es)
+        => [[rmap1 srs]|err] /=.
+      * move=> h; inversion h; subst; move=> hvarsz.
+        clear h; case: r harg => [bsr e2] /= harg.
+        have hvarsz1 := wfr_VARS_ZONE_alloc_call_arg_aux harg hvarsz.
+        have [hvarsz2 hforall] := ih (S i) rmap0 rmap2_out srs es hargs hvarsz1.
+        split; first exact hvarsz2.
+        constructor.
+        -- exact: (alloc_call_arg_aux_wfr_VARS_ZONE_sub_region harg hvarsz).
+        exact hforall.
+      * by [].
+    + by [].
+Qed.
+
+Lemma wfr_VARS_STATUS_alloc_extern_args rmap rets i args es rmap2 srs vars :
+  alloc_extern_args pmap rmap rets i args es = ok (rmap2, srs) ->
+  wfr_VARS_ZONE vars rmap ->
+  wfr_VARS_STATUS vars rmap ->
+  wfr_VARS_STATUS vars rmap2.
+Proof.
+  move: i rmap rmap2 srs es.
+  elim: args => [|ty tys ih].
+  - move=> i rmap rmap2_out srs_out es. case: es => [|e es] //=.
+    move=> h; inversion h; subst.
+    by move=> hvarsz hvarss.
+  - move=> i rmap rmap2_out srs_out es. case: es => [|e es] //=.
+    case harg: (alloc_extern_arg_info pmap rmap (extern_is_output rets i) ty e)
+      => [[rmap0 r]|err] /=.
+    + case hargs: (alloc_extern_args pmap rmap0 rets (S i) tys es)
+        => [[rmap1 srs]|err] /=.
+      * move=> h; inversion h; subst; move=> hvarsz hvarss.
+        clear h; case: r harg => [bsr e2] /= harg.
+        have hvarsz1 := wfr_VARS_ZONE_alloc_call_arg_aux harg hvarsz.
+        have hvarss1 :=
+          wfr_VARS_STATUS_alloc_call_arg_aux harg hvarsz hvarsz hvarss.
+        by apply: ih (S i) rmap0 rmap2_out srs es hargs hvarsz1 hvarss1.
+      * by [].
+    + by [].
+Qed.
+
+Lemma wfr_VARS_ZONE_alloc_extern_res srs rmap rets k rs rmap2 rs2 vars :
+  alloc_extern_res pmap srs rmap rets k rs = ok (rmap2, rs2) ->
+  List.Forall (fun bsr =>
+    forall b sr, bsr = Some (b, sr) -> wf_vars_zone vars sr.(sr_zone))
+    (map fst srs) ->
+  wfr_VARS_ZONE vars rmap ->
+  wfr_VARS_ZONE vars rmap2.
+Proof.
+  move: k rmap rmap2 rs2 rs.
+  elim: rets => [|t ts ih].
+  - move=> k rmap rmap2_out rs2_out rs. case: rs => [|r rs] //=.
+    by move=> [<- _].
+  - move=> k rmap rmap2_out rs2_out rs. case: rs => [|r rs] //=.
+    case: t => [| |ws len|ws].
+    + t_xrbindP=> -[rmap1 r1] hlval.
+      case hrec: (alloc_extern_res pmap srs rmap1 ts
+                  (if is_aarr abool then k.+1 else k) rs)
+        => [[rmap2' rs2']|err] /=.
+      * move=> H; inversion H; subst.
+        move=> hforall hvarsz.
+        have hvarsz1 := wfr_VARS_ZONE_alloc_lval hlval hvarsz.
+        by apply: ih k rmap1 rmap2_out rs2' rs hrec hforall hvarsz1.
+      * by [].
+    + t_xrbindP=> -[rmap1 r1] hlval.
+      case hrec: (alloc_extern_res pmap srs rmap1 ts
+                  (if is_aarr aint then k.+1 else k) rs)
+        => [[rmap2' rs2']|err] /=.
+      * move=> H; inversion H; subst.
+        move=> hforall hvarsz.
+        have hvarsz1 := wfr_VARS_ZONE_alloc_lval hlval hvarsz.
+        by apply: ih k rmap1 rmap2_out rs2' rs hrec hforall hvarsz1.
+      * by [].
+    + t_xrbindP=> -[rmap1 r1] hlval.
+      case hrec: (alloc_extern_res pmap srs rmap1 ts
+                  (if is_aarr (aarr ws len) then k.+1 else k) rs)
+        => [[rmap2' rs2']|err] /=.
+      * move=> H; inversion H; subst.
+        move=> hforall hvarsz.
+        have hlval' : alloc_lval_call pmap srs rmap r (Some k) = ok (rmap1, r1)
+          by rewrite /alloc_lval_call; exact hlval.
+        have hvarsz1 := wfr_VARS_ZONE_alloc_lval_call hlval' hforall hvarsz.
+        by apply: ih (S k) rmap1 rmap2_out rs2' rs hrec hforall hvarsz1.
+      * by [].
+    t_xrbindP=> -[rmap1 r1] hlval.
+    case hrec: (alloc_extern_res pmap srs rmap1 ts
+                (if is_aarr (aword ws) then k.+1 else k) rs)
+      => [[rmap2' rs2']|err] /=.
+    * move=> H; inversion H; subst.
+      move=> hforall hvarsz.
+      have hvarsz1 := wfr_VARS_ZONE_alloc_lval hlval hvarsz.
+      by apply: ih k rmap1 rmap2_out rs2' rs hrec hforall hvarsz1.
+    * by [].
+Qed.
+
+Lemma wfr_VARS_STATUS_alloc_extern_res srs rmap rets k rs rmap2 rs2 vars :
+  alloc_extern_res pmap srs rmap rets k rs = ok (rmap2, rs2) ->
+  List.Forall (fun bsr =>
+    forall b sr, bsr = Some (b, sr) -> wf_vars_zone vars sr.(sr_zone))
+    (map fst srs) ->
+  wfr_VARS_ZONE vars rmap ->
+  wfr_VARS_STATUS vars rmap ->
+  wfr_VARS_STATUS vars rmap2.
+Proof.
+  move: k rmap rmap2 rs2 rs.
+  elim: rets => [|t ts ih].
+  - move=> k rmap rmap2_out rs2_out rs. case: rs => [|r rs] //=.
+    by move=> [<- _].
+  - move=> k rmap rmap2_out rs2_out rs. case: rs => [|r rs] //=.
+    case: t => [| |ws len|ws].
+    + t_xrbindP=> -[rmap1 r1] hlval.
+      case hrec: (alloc_extern_res pmap srs rmap1 ts
+                  (if is_aarr abool then k.+1 else k) rs)
+        => [[rmap2' rs2']|err] /=.
+      * move=> H; inversion H; subst.
+        move=> hforall hvarsz hvarss.
+        have hvarsz1 := wfr_VARS_ZONE_alloc_lval hlval hvarsz.
+        have hvarss1 := wfr_VARS_STATUS_alloc_lval hlval hvarsz hvarss.
+        by apply: ih k rmap1 rmap2_out rs2' rs hrec hforall hvarsz1 hvarss1.
+      * by [].
+    + t_xrbindP=> -[rmap1 r1] hlval.
+      case hrec: (alloc_extern_res pmap srs rmap1 ts
+                  (if is_aarr aint then k.+1 else k) rs)
+        => [[rmap2' rs2']|err] /=.
+      * move=> H; inversion H; subst.
+        move=> hforall hvarsz hvarss.
+        have hvarsz1 := wfr_VARS_ZONE_alloc_lval hlval hvarsz.
+        have hvarss1 := wfr_VARS_STATUS_alloc_lval hlval hvarsz hvarss.
+        by apply: ih k rmap1 rmap2_out rs2' rs hrec hforall hvarsz1 hvarss1.
+      * by [].
+    + t_xrbindP=> -[rmap1 r1] hlval.
+      case hrec: (alloc_extern_res pmap srs rmap1 ts
+                  (if is_aarr (aarr ws len) then k.+1 else k) rs)
+        => [[rmap2' rs2']|err] /=.
+      * move=> H; inversion H; subst.
+        move=> hforall hvarsz hvarss.
+        have hlval' : alloc_lval_call pmap srs rmap r (Some k) = ok (rmap1, r1)
+          by rewrite /alloc_lval_call; exact hlval.
+        have hvarsz1 := wfr_VARS_ZONE_alloc_lval_call hlval' hforall hvarsz.
+        have hvarss1 := wfr_VARS_STATUS_alloc_lval_call hlval' hvarss.
+        by apply: ih (S k) rmap1 rmap2_out rs2' rs hrec hforall hvarsz1 hvarss1.
+      * by [].
+    t_xrbindP=> -[rmap1 r1] hlval.
+    case hrec: (alloc_extern_res pmap srs rmap1 ts
+                (if is_aarr (aword ws) then k.+1 else k) rs)
+      => [[rmap2' rs2']|err] /=.
+    * move=> H; inversion H; subst.
+      move=> hforall hvarsz hvarss.
+      have hvarsz1 := wfr_VARS_ZONE_alloc_lval hlval hvarsz.
+      have hvarss1 := wfr_VARS_STATUS_alloc_lval hlval hvarsz hvarss.
+      by apply: ih k rmap1 rmap2_out rs2' rs hrec hforall hvarsz1 hvarss1.
+    * by [].
+Qed.
+
 Lemma wfr_VARS_ZONE_alloc_syscall ii rmap rs o es rmap2 c vars :
   alloc_syscall saparams pmap ii rmap rs o es = ok (rmap2, c) ->
   wfr_VARS_ZONE vars rmap ->
@@ -7081,9 +7249,17 @@ Proof.
     move=> hvarsz1.
     apply wfr_VARS_ZONE_set_move => //.
     by apply (hvarsz1 _ _ hsrg).
-  t_xrbindP=> _ es0 hes [rmap0 rs0] hlv [<- _].
-  move=> hvarsz.
-  by apply: wfr_VARS_ZONE_alloc_lvals hlv hvarsz.
+  case: (assert (extern_supported_all args rets)
+          (E.stk_ierror_no_var "extern: unsupported signature")) => [u|err] /=.
+  - t_xrbindP=> -[rmap0 srs] hargs.
+    case hres: (alloc_extern_res pmap srs rmap0 rets 0 rs)
+      => [[rmap1 rs0]|err] /=.
+    + move=> H; inversion H; subst.
+      move=> hvarsz.
+      have [hvarsz1 hforall] := wfr_VARS_ZONE_alloc_extern_args hargs hvarsz.
+      by apply: wfr_VARS_ZONE_alloc_extern_res hres hforall hvarsz1.
+    + by [].
+  - by [].
 Qed.
 
 Lemma wfr_VARS_STATUS_alloc_syscall ii rmap rs o es rmap2 c vars :
@@ -7102,9 +7278,18 @@ Proof.
     apply wfr_VARS_STATUS_set_move_status => //.
     apply wfr_VARS_STATUS_set_clear_status => //.
     by apply (hvarsz1 _ _ hsrg).
-  t_xrbindP=> _ es0 hes [rmap0 rs0] hlv [<- _].
-  move=> hvarsz hvarss.
-  by apply: wfr_VARS_STATUS_alloc_lvals hlv hvarsz hvarss.
+  case: (assert (extern_supported_all args rets)
+          (E.stk_ierror_no_var "extern: unsupported signature")) => [u|err] /=.
+  - t_xrbindP=> -[rmap0 srs] hargs.
+    case hres: (alloc_extern_res pmap srs rmap0 rets 0 rs)
+      => [[rmap1 rs0]|err] /=.
+    + move=> H; inversion H; subst.
+      move=> hvarsz hvarss.
+      have [hvarsz1 hforall] := wfr_VARS_ZONE_alloc_extern_args hargs hvarsz.
+      have hvarss1 := wfr_VARS_STATUS_alloc_extern_args hargs hvarsz hvarss.
+      by apply: wfr_VARS_STATUS_alloc_extern_res hres hforall hvarsz1 hvarss1.
+    + by [].
+  - by [].
 Qed.
 
 End WITH_PARAMS.
