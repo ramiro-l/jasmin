@@ -112,6 +112,48 @@ Proof.
   by rewrite h Nat.sub_0_r.
 Qed.
 
+Lemma all_drop T (p : T -> bool) n (s : seq T) :
+  all p s -> all p (drop n s).
+Proof.
+  elim: n s => [|n ih] [|x s] //=.
+  by move=> /andP [hx hs]; apply: ih.
+Qed.
+
+Lemma Forall3_drop A B C (R : A -> B -> C -> Prop) n la lb lc :
+  Forall3 R la lb lc -> Forall3 R (drop n la) (drop n lb) (drop n lc).
+Proof.
+  elim: n la lb lc => [|n ih] la lb lc.
+  - by rewrite !drop0.
+  - case: la => [|a la']; case: lb => [|b lb']; case: lc => [|c lc'].
+    + by move=> _; rewrite !drop_oversize //; constructor.
+    + by move=> H; inversion H.
+    + by move=> H; inversion H.
+    + by move=> H; inversion H.
+    + by move=> H; inversion H.
+    + by move=> H; inversion H.
+    + by move=> H; inversion H.
+    move=> /List_Forall3_inv [_ htail].
+    by rewrite !drop_cons /=; exact: ih htail.
+Qed.
+Arguments Forall3_drop {A B C R} n {la lb lc} _.
+
+Lemma mapM2_drop {eT aT bT cT} e (f : aT -> bT -> result eT cT)
+    n (la : seq aT) (lb : seq bT) (lc : seq cT) :
+  mapM2 e f la lb = ok lc ->
+  mapM2 e f (drop n la) (drop n lb) = ok (drop n lc).
+Proof.
+  move=> /mapM2_Forall3 h.
+  apply/mapM2_Forall3.
+  exact: (Forall3_drop n h).
+Qed.
+
+Lemma truncate_vals_drop tys vs vs' n :
+  truncate_vals tys vs = ok vs' ->
+  truncate_vals (drop n tys) (drop n vs) = ok (drop n vs').
+Proof.
+  rewrite /truncate_vals. exact: mapM2_drop.
+Qed.
+
 Section INIT.
 
 Variable global_data : seq u8.
