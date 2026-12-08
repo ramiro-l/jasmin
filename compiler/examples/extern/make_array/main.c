@@ -1,19 +1,17 @@
 #include <stdio.h>
 #include <stdint.h>
 
-static uint64_t buffer[8];
-
-uint64_t *make_array_len_8(uint64_t seed) {
+uint64_t *make_array_len_8(uint64_t *dst, uint64_t seed) {
     uint64_t i;
     for (i = 0; i < 8; i++) {
-        buffer[i] = seed + i;
+        dst[i] = seed + i;
     }
     printf("USED IN JASMIN: make_array_len_8(%lu) = [", seed);
     for (i = 0; i < 8; i++) {
-        printf(" %lu", buffer[i]);
+        printf(" %lu", dst[i]);
     }
     printf(" ]\n");
-    return buffer;
+    return dst;
 }
 
 extern uint64_t run_make_array(uint64_t seed);

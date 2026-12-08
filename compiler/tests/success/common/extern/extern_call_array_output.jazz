@@ -1,0 +1,21 @@
+/* extern_call_array_output.jazz: an external function returning an array writes
+ * into its first argument (positional output convention). */
+
+param int N = 4;
+
+extern fn make(u32[N] dst, u32 seed) -> u32[N];
+
+export fn main(reg u32 seed) -> reg u32 {
+  stack u32[N] a;
+  reg u32 r v;
+  inline int i;
+
+  a = @make(a, seed);
+
+  v = 0;
+  for i = 0 to N {
+    r = a[i];
+    v += r;
+  }
+  return v;
+}
