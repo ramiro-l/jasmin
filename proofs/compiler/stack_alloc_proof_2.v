@@ -10,6 +10,7 @@ From Coq Require Import Uint63.
 Require Import psem psem_facts compiler_util.
 Require Export stack_alloc stack_alloc_proof_1.
 From Coq Require Import Utf8 Lia.
+Require Import PeanoNat.
 From ITree Require ITree.
 Require xrutt xrutt_facts rutt_extras axiom_extras.
 
@@ -24,6 +25,92 @@ Local Open Scope Z_scope.
 Notation alloc_fd   := (alloc_fd true).
 Notation alloc_i    := (alloc_i true).
 Notation alloc_prog := (alloc_prog true).
+
+(* The positional convention drops the first [extern_num_outs rets] arguments
+   from the oracle input.  This is literally a [drop], which lets us reuse the
+   generic [deref_vals_encode_args] on the input suffix. *)
+Lemma extern_is_output_ge rets i :
+  (extern_num_outs rets <= i)%coq_nat -> extern_is_output rets i = false.
+Proof.
+  move=> h. rewrite /extern_is_output.
+  by apply: (Nat.ltb_ge i (extern_num_outs rets)).2.
+Qed.
+
+Lemma extern_inputs_aux_ge rets i args :
+  (extern_num_outs rets <= i)%coq_nat -> extern_inputs_aux rets i args = args.
+Proof.
+  move=> hge. elim: args i hge => [|a args ih] i hge.
+  - by [].
+  - simpl. rewrite (@extern_is_output_ge rets i hge).
+    rewrite (ih (S i)); last by lia.
+    by [].
+Qed.
+
+Lemma extern_inputs_aux_drop rets i args :
+  (i <= extern_num_outs rets)%coq_nat ->
+  extern_inputs_aux rets i args =
+  drop (Nat.sub (extern_num_outs rets) i) args.
+Proof.
+  move=> hle. elim: args i hle => [|a args ih] i hle.
+  - by [].
+  - simpl. rewrite /extern_is_output.
+    case hlt: (Nat.ltb i (extern_num_outs rets)).
+    + move/Nat.ltb_lt: hlt => hlt.
+      rewrite (ih (S i)); last by lia.
+      have ->: Nat.sub (extern_num_outs rets) i =
+               S (Nat.sub (extern_num_outs rets) (S i)) by lia.
+      by rewrite drop_cons.
+    + move/Nat.ltb_ge: hlt => hge.
+      have hgeS : (extern_num_outs rets <= S i)%coq_nat by lia.
+      have ->: Nat.sub (extern_num_outs rets) i = (0 : nat) by lia.
+      by rewrite drop0 (@extern_inputs_aux_ge rets (S i) args hgeS).
+Qed.
+
+Lemma extern_inputs_drop rets args :
+  extern_inputs rets args = drop (extern_num_outs rets) args.
+Proof.
+  rewrite /extern_inputs.
+  have h := @extern_inputs_aux_drop rets 0 args (Nat.le_0_l _).
+  by rewrite h Nat.sub_0_r.
+Qed.
+
+Lemma extern_input_values_aux_ge rets i vs :
+  (extern_num_outs rets <= i)%coq_nat -> extern_input_values_aux rets i vs = vs.
+Proof.
+  move=> hge. elim: vs i hge => [|v vs ih] i hge.
+  - by [].
+  - simpl. rewrite (@extern_is_output_ge rets i hge).
+    rewrite (ih (S i)); last by lia.
+    by [].
+Qed.
+
+Lemma extern_input_values_aux_drop rets i vs :
+  (i <= extern_num_outs rets)%coq_nat ->
+  extern_input_values_aux rets i vs =
+  drop (Nat.sub (extern_num_outs rets) i) vs.
+Proof.
+  move=> hle. elim: vs i hle => [|v vs ih] i hle.
+  - by [].
+  - simpl. rewrite /extern_is_output.
+    case hlt: (Nat.ltb i (extern_num_outs rets)).
+    + move/Nat.ltb_lt: hlt => hlt.
+      rewrite (ih (S i)); last by lia.
+      have ->: Nat.sub (extern_num_outs rets) i =
+               S (Nat.sub (extern_num_outs rets) (S i)) by lia.
+      by rewrite drop_cons.
+    + move/Nat.ltb_ge: hlt => hge.
+      have hgeS : (extern_num_outs rets <= S i)%coq_nat by lia.
+      have ->: Nat.sub (extern_num_outs rets) i = (0 : nat) by lia.
+      by rewrite drop0 (@extern_input_values_aux_ge rets (S i) vs hgeS).
+Qed.
+
+Lemma extern_input_values_drop rets vs :
+  extern_input_values rets vs = drop (extern_num_outs rets) vs.
+Proof.
+  rewrite /extern_input_values.
+  have h := @extern_input_values_aux_drop rets 0 vs (Nat.le_0_l _).
+  by rewrite h Nat.sub_0_r.
+Qed.
 
 Section INIT.
 
