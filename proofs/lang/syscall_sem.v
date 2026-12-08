@@ -6,12 +6,11 @@
    Las funciones externas ([ExternFun]) se modelan con el evento [Ext]: se
    serializan los argumentos, se dispara el evento y se decodifica la respuesta
    del oraculo a la firma de salida.  Solo se soportan palabras y arreglos
-   ([extern_supported]).  En stack, los arreglos como argumentos viajan
+   ([extern_supported_all]).  En stack, los arreglos como argumentos viajan
    como punteros.
 
-   Los retornos arreglo todavia no estan modelados.  El ABI previsto es que la
-   externa devuelva un puntero en un registro y que el llamador lea el arreglo
-   a traves de ese puntero.
+   Los resultados arreglo se escriben posicionalmente: el resultado k se
+   vuelca en la memoria apuntada por el argumento k (ver [store_extern_rets]).
 
    Estructura del archivo:
      1. semantica fuente ([uprog]);
@@ -96,8 +95,10 @@ Definition exec_getrandom_u len vs : itree E values :=
 (* SEMANTICA: Definimos la semantica de las funciones externas, los arreglos
               no inicializados fallan en encode_vals                          *)
 Definition exec_externfun_u name args rets vs : itree E values :=
-  iassert (extern_supported args rets) ErrType;;
-  args_bss <- iresult (encode_vals [seq eval_atype t | t <- args] vs);;
+  iassert (extern_supported_all args rets) ErrType;;
+  args_bss <- iresult
+    (encode_vals [seq eval_atype t | t <- extern_inputs rets args]
+                 (extern_input_values rets vs));;
   rets_bss <- trigger (Ext name args_bss);;
   iresult (vals_of_wseqs [seq eval_atype t | t <- rets] rets_bss).
 
@@ -161,12 +162,16 @@ Lemma exec_externfun_uP m name args rets vargs vargs' :
 Proof.
 move=> hu.
 rewrite /exec_syscall_u /exec_externfun_u /=.
-case he: (extern_supported args rets) => /=; last first.
+case he: (extern_supported_all args rets) => /=; last first.
 + by apply: eutt_lxeutt; rewrite !bind_throw; apply: eqit_throw.
 rewrite !bind_ret_l /=.
-case h1: (encode_vals [seq eval_atype t | t <- args] vargs) => [bss|e] /=.
-+ have h2 : encode_vals [seq eval_atype t | t <- args] vargs' = ok bss
-    by apply: encode_vals_uincl hu h1.
+have hu' := extern_input_values_uincl rets hu.
+case h1: (encode_vals [seq eval_atype t | t <- extern_inputs rets args]
+                     (extern_input_values rets vargs)) => [bss|e] /=.
++ have h2 :
+    encode_vals [seq eval_atype t | t <- extern_inputs rets args]
+                (extern_input_values rets vargs') = ok bss
+    by apply: encode_vals_uincl hu' h1.
   rewrite h2 /= !bind_ret_l /= !bind_bind.
   apply: (xrutt_bind (RR := eq)).
   * apply: xrutt_trigger; first exact: RPre_eq_refl.
@@ -249,7 +254,7 @@ Lemma exec_externfun_u_typed_res name args rets vs :
     (exec_externfun_u name args rets vs).
 Proof.
 rewrite /exec_externfun_u.
-case: (extern_supported args rets) => /=; last first.
+case: (extern_supported_all args rets) => /=; last first.
 - by rewrite /iassert /= !bind_throw; apply: lutt_throw.
 rewrite /iassert /= !bind_ret_l /=.
 apply: lutt_bind; first exact: lutt_true.
@@ -356,7 +361,8 @@ Definition exec_getrandom_s_deref (m : mem) (_ : pointer * pointer) : exec (seq 
    memoria. *)
 Definition exec_extern_s_deref m name args rets
   (a : sem_tuple (sc_in_s (ExternFun name args rets))) : exec (seq wseq) :=
-  deref_vals m args (list_ltuple a).
+  deref_vals m (extern_inputs rets args)
+    (extern_input_values rets (list_ltuple a)).
 
 (* Desreferencia los argumentos de una syscall para el oraculo.  Es el unico
    paso que necesita memoria: los arreglos del stack son punteros. *)
@@ -381,7 +387,7 @@ Definition exec_getrandom_s_core
 (* SEMANTICA: La semántica de las funciones externas *)
 Definition exec_externfun_s_core name args args_bss rets :
   itree E (syscall_ans (ExternFun name args rets)) :=
-  iassert (extern_supported args rets) ErrType;;
+  iassert (extern_supported_all args rets) ErrType;;
   trigger (Ext name args_bss).
 
 (* SEMANTICA (importante): La semántica de todas las syscalls: RandomBytes, ... 
@@ -411,19 +417,42 @@ Definition exec_getrandom_s_store
   Let m' := fill_mem m args.1 bytes in
   ok (m', args.1).
 
-(* Decodifico y valido la respuesta del oraculo contra la firma de salida.
-   Por ahora no hay nada que escribir en memoria: los retornos arreglo
-   todavia no estan modelados.  Cuando se agreguen, el ABI de puntero
-   requerira decidir como se representa la memoria apuntada. *)
+Definition nth_value (i : nat) (vs : values) : value :=
+  nth (Vword (wrepr Uptr 0)) vs i.
+
+(* Writeback: words are decoded; arrays are written to the output argument
+   (positional convention: the k-th array result goes to argument k) and the
+   stack value is that pointer. *)
+Fixpoint store_extern_rets (args rets : seq atype) (k : nat)
+  (av : values) (bss : seq wseq) (m : mem) : exec (mem * values) :=
+  match rets, bss with
+  | [::], [::] => ok (m, [::])
+  | t :: ts, bs :: bss' =>
+      match t with
+      | aarr ws len =>
+          let pv := nth_value k av in
+          Let p := to_pointer pv in
+          Let m' := fill_mem m p bs in
+          Let: (m'', vs) := store_extern_rets args ts (S k) av bss' m' in
+          ok (m'', Vword p :: vs)
+      | _ =>
+          Let v := val_of_wseq (eval_atype t) bs in
+          Let: (m'', vs) := store_extern_rets args ts k av bss' m in
+          ok (m'', v :: vs)
+      end
+  | _, _ => type_error
+  end.
+
 Definition exec_externfun_s_store name args rets
   (m : mem)
-  (_ : sem_tuple (sc_in_s (ExternFun name args rets)))
+  (a : sem_tuple (sc_in_s (ExternFun name args rets)))
   rets_bss
   : exec (mem * sem_tuple (sc_out_s (ExternFun name args rets))) :=
   let tout := sc_out_s (ExternFun name args rets) in
-  Let vs := vals_of_wseqs tout rets_bss in
+  let av := list_ltuple a in
+  Let: (m', vs) := store_extern_rets args rets 0 av rets_bss m in
   Let t := vals_to_tuple tout vs in
-  ok (m, t).
+  ok (m', t).
 
 (* Aplica la escritura en memoria para cada syscall. *)
 Definition sem_syscall_store o :
@@ -452,6 +481,54 @@ Definition exec_syscall_s m o vs : itree E (mem * values) :=
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
+Lemma mem_equiv_refl m : mem_equiv m m.
+Proof.
+  split; first by constructor; reflexivity.
+  by move=> al p ws.
+Qed.
+
+Lemma mem_equiv_trans m1 m2 m3 :
+  mem_equiv m1 m2 -> mem_equiv m2 m3 -> mem_equiv m1 m3.
+Proof.
+  move=> [h1 h2] [h3 h4]; split.
+  - exact: stack_stable_trans h1 h3.
+  - move=> al p ws. by rewrite h2 h4.
+Qed.
+
+Lemma store_extern_rets_mem_equiv args rets idx av bss mem0 mem1 vals :
+  store_extern_rets args rets idx av bss mem0 = ok (mem1, vals) ->
+  mem_equiv mem0 mem1.
+Proof.
+  move: bss idx mem0 mem1 vals.
+  elim: rets => [|t ts ih].
+  - move=> bss idx mem0 mem1 vals.
+    case: bss => [|bs bss'].
+    + move=> /= h.
+      inversion h; subst.
+      exact: mem_equiv_refl.
+    + move=> /=. done.
+  - move=> bss idx mem0 mem1 vals.
+    case: bss => [|bs bss'].
+    + move=> /=. done.
+    + move=> /=.
+      case: t => [| |ws len|ws] /=.
+      * by move=> h.
+      * by move=> h.
+      * t_xrbindP=> p hp mem_fill hfill [mem2 vals2] hrec hfinal.
+        inversion hfinal; subst.
+        have hfill1 := fill_mem_stack_stable hfill.
+        have hfill2 := fill_mem_validw_eq hfill.
+        have [hrec1 hrec2] := ih bss' (S idx) mem_fill mem1 vals2 hrec.
+        split.
+        -- exact: stack_stable_trans hfill1 hrec1.
+        -- move=> al p' ws'. by rewrite hfill2 hrec2.
+      * t_xrbindP=> v hv hvval [mem2 vals2] hrec hfinal /=.
+        inversion hfinal; subst.
+        have [hrec1 hrec2] := ih bss' idx mem0 mem1 vals2 hrec.
+        split; first exact: hrec1.
+        by move=> al p' ws'; rewrite hrec2.
+Qed.
+
 (* LEMA: Si la syscall escribe correctamente en memoria, entonces la memoria 
         resultante sigue siendo equivalente a la memoria original.*)
 Lemma sem_syscall_storeS o m args ans r :
@@ -462,7 +539,12 @@ case: o args ans r => [ws n args ans r | name tin tout args ans r] /=.
 - rewrite /exec_getrandom_s_store; t_xrbindP => m' hfill <- /=.
   split; first exact: fill_mem_stack_stable hfill.
   exact: fill_mem_validw_eq hfill.
-by rewrite /exec_externfun_s_store; t_xrbindP=> vs htr t hvt <- /=; split; [apply: mkSS | done].
+- rewrite /exec_externfun_s_store.
+  t_xrbindP=> z hstore /=.
+  move: hstore; case: z => [m' vs] hstore /=.
+  t_xrbindP=> t hvt hfinal.
+  inversion hfinal; subst.
+  exact: store_extern_rets_mem_equiv hstore.
 Qed.
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
@@ -627,79 +709,16 @@ Qed.
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
-(* Si todos los atypes son escalares, la vista stack es la identidad. *)
-Lemma map_atype_to_reg_noarr ts :
-  all atype_noarr ts -> [seq atype_to_reg t | t <- ts] = ts.
-Proof.
-elim: ts => [|t ts ih] //=; move=> /andP [ht hts].
-by case: t ht => //=; rewrite ih.
-Qed.
-
-(* Para una firma escalar, las vistas de fuente y de stack coinciden. *)
-Lemma extern_scalar_out name args rets (h : all atype_noarr rets) :
-  sc_out_u (ExternFun name args rets) = sc_out_s (ExternFun name args rets).
-Proof.
-rewrite /sc_out_u /sc_out_s /syscall_sig_u /syscall_sig_s /=.
-by rewrite map_atype_to_reg_noarr.
-Qed.
-
 (* Relacion entre la vista fuente (arreglos como valores) y la vista stack
    (arreglos como punteros + memoria).  Se expresa como igualdad de los bytes
    que ve el oraculo: esa es la hipotesis que descarga el llamador. *)
 Definition extern_args_match name args rets (m : mem) (vargs : values)
   (a : sem_tuple (sc_in_s (ExternFun name args rets))) : Prop :=
   exists args_bss,
-    encode_vals [seq eval_atype t | t <- args] vargs = ok args_bss /\
-    deref_vals m args (list_ltuple a) = ok args_bss.
-
-(* Puente fuente/stack para externas con arreglos como argumentos y palabras
-   como resultados. *)
-Lemma exec_externfun_u_s m1 m2 name args rets vargs vargs' a :
-  extern_supported args rets ->
-  sem_syscall_cast (ExternFun name args rets) vargs' = ok a ->
-  extern_args_match m2 vargs a ->
-  lxeutt
-    (fun (r1 r2 : mem * values) =>
-       r1.1 = m1 /\ r2.1 = m2 /\ r1.2 = r2.2 /\
-       [seq type_of_val v | v <- r1.2] = [seq eval_atype t | t <- rets])
-    (exec_syscall_u m1 (ExternFun name args rets) vargs)
-    (exec_syscall_s m2 (ExternFun name args rets) vargs').
-Proof.
-  move=> hsup hcast [bss [henc hstk]].
-  have hsupT : extern_supported args rets = true by exact hsup.
-  have hsupT' := hsupT.
-  move: hsupT' => /andP [hsrc hnoarr].
-  rewrite /exec_syscall_u /exec_syscall_s /exec_externfun_u /iassert hsupT /=.
-  rewrite !bind_ret_l /= henc /=.
-  rewrite hcast /= /sem_syscall_s_deref /= /exec_extern_s_deref /= !bind_ret_l /=.
-  rewrite hstk /=.
-  rewrite /sem_syscall /exec_externfun_s_core /iassert hsupT /= !bind_ret_l /=.
-  rewrite !bind_bind.
-  apply: (xrutt_bind (RR := eq)).
-  * apply: xrutt_trigger; first exact: RPre_eq_refl.
-    by move=> t1 t2 heq; apply: RPost_eqI heq.
-  move=> bs r2 heq; subst r2.
-  case hd: (vals_of_wseqs (sc_out_u (ExternFun name args rets)) bs) => [vs|e] /=.
-  * have hout : sc_out_u (ExternFun name args rets) =
-               sc_out_s (ExternFun name args rets)
-      by apply: extern_scalar_out.
-    have hd' : vals_of_wseqs (sc_out_s (ExternFun name args rets)) bs = ok vs
-      by rewrite -hout.
-    have htr : truncate_vals (sc_out_u (ExternFun name args rets)) vs = ok vs
-      by apply: vals_of_wseqs_truncate hd.
-    have [t [ht hlt]] := vals_to_tuple_truncate htr.
-    rewrite /sem_syscall_store /= /exec_externfun_s_store /=.
-    rewrite hd' /= !bind_ret_l.
-    rewrite -hout ht /= !bind_ret_l.
-    apply: xrutt_Ret.
-    split; first reflexivity.
-    split; first reflexivity.
-    split; first by rewrite hlt.
-    have hty := vals_of_wseqs_types hd.
-    by rewrite /sc_out_u /= in hty.
-  * rewrite !bind_throw.
-    apply: lxrutt_throw_l.
-Qed.
+    encode_vals [seq eval_atype t | t <- extern_inputs rets args]
+                (extern_input_values rets vargs) = ok args_bss /\
+    deref_vals m (extern_inputs rets args)
+                (extern_input_values rets (list_ltuple a)) = ok args_bss.
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
 
