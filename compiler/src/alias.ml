@@ -256,16 +256,30 @@ let assign_arr params a x e =
   | None, _ | _, None -> a
   | Some d, Some s -> merge_slices params a d s
 
-let syscall_cc xs (o : 'a Syscall_t.syscall_t) =
+let is_array_gty = function
+  | Arr _ -> true
+  | _ -> false
+
+(* Positional convention (same as exported calls): the k-th array result
+   aliases the k-th argument. *)
+let syscall_cc (_xs : 'a list) (o : ty Syscall_t.syscall_t) =
   match o with
   | Syscall_t.RandomBytes _ -> [Some 0]
-  | Syscall_t.ExternFun _ -> List.map (fun _ -> None) xs
+  | Syscall_t.ExternFun (_, _, tout) ->
+      let k = ref 0 in
+      List.map (fun ty ->
+          if is_array_gty ty then (let i = !k in incr k; Some i) else None
+        ) tout
 
 let link_array_return params a xs es cc =
   List.fold_left2 (fun a x ->
           function
           | None -> a
-          | Some n -> assign_arr params a x (List.nth es n)
+          | Some n ->
+            begin match List.nth_opt es n with
+            | None -> a
+            | Some e -> assign_arr params a x e
+            end
         )
         a xs cc
 
