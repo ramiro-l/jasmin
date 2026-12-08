@@ -1707,6 +1707,23 @@ Fixpoint alloc_extern_res srs rmap (rets : seq atype) (k : nat) (rs : lvals)
   | _, _ => Error bad_lval_number
   end.
 
+(* The first [extern_num_outs rets] arguments are the output destinations:
+   the k-th array result is written through the k-th argument.  Each such
+   argument must therefore be an array with the same concrete type as the
+   result it receives. *)
+Fixpoint extern_outputs_compat (args rets : seq atype) : bool :=
+  match rets with
+  | [::] => true
+  | t :: ts =>
+      if is_aarr t then
+        match args with
+        | [::] => false
+        | a :: args' =>
+            (eval_atype a == eval_atype t) && extern_outputs_compat args' ts
+        end
+      else extern_outputs_compat args ts
+  end.
+
 Definition alloc_syscall ii rmap rs o es :=
   add_iinfo ii
   match o with
@@ -1737,7 +1754,11 @@ Definition alloc_syscall ii rmap rs o es :=
   | ExternFun _ args rets =>
         Let _ := assert (extern_supported_all args rets)
                         (stk_ierror_no_var "extern: unsupported signature") in
+        Let _ := assert (extern_outputs_compat args rets)
+                        (stk_ierror_no_var "extern: output argument type mismatch") in
         Let: (rmap, srs) := alloc_extern_args rmap rets 0 args es in
+        Let _ := assert (check_all_disj [::] [::] srs)
+                        (stk_ierror_no_var "extern: some writable reg ptr are not disjoint") in
         Let: (rmap, rs) := alloc_extern_res srs rmap rets 0 rs in
         ok (rmap, [:: MkI ii (Csyscall rs o (map snd srs))])
   end.

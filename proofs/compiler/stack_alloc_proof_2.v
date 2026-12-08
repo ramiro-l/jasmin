@@ -3905,7 +3905,11 @@ Qed.
 Lemma alloc_syscall_externP ii rmap rs es rmap2 c table vme name args rets :
   (assert (extern_supported_all args rets)
      (E.stk_ierror_no_var "extern: unsupported signature") >>
+   Let _ := assert (extern_outputs_compat args rets)
+                   (E.stk_ierror_no_var "extern: output argument type mismatch") in
    Let: (rmap0, srs) := alloc_extern_args pmap rmap rets 0 args es in
+   Let _ := assert (check_all_disj [::] [::] srs)
+                   (E.stk_ierror_no_var "extern: some writable reg ptr are not disjoint") in
    Let: (rmap1, rs0) := alloc_extern_res pmap srs rmap0 rets 0 rs in
    ok (rmap1, [:: MkI ii (Csyscall rs0 (ExternFun name args rets)
                               [seq i.2 | i <- srs])])) =

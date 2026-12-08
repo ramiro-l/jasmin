@@ -7251,13 +7251,19 @@ Proof.
     by apply (hvarsz1 _ _ hsrg).
   case: (assert (extern_supported_all args rets)
           (E.stk_ierror_no_var "extern: unsupported signature")) => [u|err] /=.
-  - t_xrbindP=> -[rmap0 srs] hargs.
-    case hres: (alloc_extern_res pmap srs rmap0 rets 0 rs)
-      => [[rmap1 rs0]|err] /=.
-    + move=> H; inversion H; subst.
-      move=> hvarsz.
-      have [hvarsz1 hforall] := wfr_VARS_ZONE_alloc_extern_args hargs hvarsz.
-      by apply: wfr_VARS_ZONE_alloc_extern_res hres hforall hvarsz1.
+  - case: (assert (extern_outputs_compat args rets)
+            (E.stk_ierror_no_var "extern: output argument type mismatch")) => [u0|err] /=.
+    + t_xrbindP=> -[rmap0 srs] hargs.
+      case: (assert (check_all_disj [::] [::] srs)
+              (E.stk_ierror_no_var "extern: some writable reg ptr are not disjoint")) => [u1|err] /=.
+      * case hres: (alloc_extern_res pmap srs rmap0 rets 0 rs)
+          => [[rmap1 rs0]|err] /=.
+        -- move=> H; inversion H; subst.
+           move=> hvarsz.
+           have [hvarsz1 hforall] := wfr_VARS_ZONE_alloc_extern_args hargs hvarsz.
+           by apply: wfr_VARS_ZONE_alloc_extern_res hres hforall hvarsz1.
+        -- by [].
+      * by [].
     + by [].
   - by [].
 Qed.
@@ -7280,14 +7286,20 @@ Proof.
     by apply (hvarsz1 _ _ hsrg).
   case: (assert (extern_supported_all args rets)
           (E.stk_ierror_no_var "extern: unsupported signature")) => [u|err] /=.
-  - t_xrbindP=> -[rmap0 srs] hargs.
-    case hres: (alloc_extern_res pmap srs rmap0 rets 0 rs)
-      => [[rmap1 rs0]|err] /=.
-    + move=> H; inversion H; subst.
-      move=> hvarsz hvarss.
-      have [hvarsz1 hforall] := wfr_VARS_ZONE_alloc_extern_args hargs hvarsz.
-      have hvarss1 := wfr_VARS_STATUS_alloc_extern_args hargs hvarsz hvarss.
-      by apply: wfr_VARS_STATUS_alloc_extern_res hres hforall hvarsz1 hvarss1.
+  - case: (assert (extern_outputs_compat args rets)
+            (E.stk_ierror_no_var "extern: output argument type mismatch")) => [u0|err] /=.
+    + t_xrbindP=> -[rmap0 srs] hargs.
+      case: (assert (check_all_disj [::] [::] srs)
+              (E.stk_ierror_no_var "extern: some writable reg ptr are not disjoint")) => [u1|err] /=.
+      * case hres: (alloc_extern_res pmap srs rmap0 rets 0 rs)
+          => [[rmap1 rs0]|err] /=.
+        -- move=> H; inversion H; subst.
+           move=> hvarsz hvarss.
+           have [hvarsz1 hforall] := wfr_VARS_ZONE_alloc_extern_args hargs hvarsz.
+           have hvarss1 := wfr_VARS_STATUS_alloc_extern_args hargs hvarsz hvarss.
+           by apply: wfr_VARS_STATUS_alloc_extern_res hres hforall hvarsz1 hvarss1.
+        -- by [].
+      * by [].
     + by [].
   - by [].
 Qed.
