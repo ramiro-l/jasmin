@@ -3919,6 +3919,48 @@ Proof.
         by rewrite -henc hbs /= hder.
 Qed.
 
+(* Source/stack input bridge for the positional convention: the oracle only
+   sees the arguments after the outputs (a [drop]), and the target values [vs'']
+   are the truncation of the allocated arguments. *)
+Lemma extern_args_match_truncate m rets args vs vs' vs'' bss :
+  all extern_type args ->
+  encode_vals (map eval_atype (extern_inputs rets args))
+              (extern_input_values rets vs) = ok bss ->
+  Forall3 (value_eq_or_in_mem m) (map (extern_param_of_ty pmap) args) vs vs' ->
+  truncate_vals (map eval_atype (map atype_to_reg args)) vs' = ok vs'' ->
+  deref_vals m (extern_inputs rets args)
+              (extern_input_values rets vs'') = ok bss.
+Proof.
+  move=> hty henc hrel htr.
+  have hty' : all extern_type (drop (extern_num_outs rets) args).
+    exact: all_drop hty.
+  rewrite (extern_inputs_drop rets args)
+          (extern_input_values_drop rets vs) in henc.
+  have hrel' : Forall3 (value_eq_or_in_mem m)
+      (map (extern_param_of_ty pmap) (drop (extern_num_outs rets) args))
+      (drop (extern_num_outs rets) vs) (drop (extern_num_outs rets) vs').
+    have := Forall3_drop (R := value_eq_or_in_mem m)
+      (extern_num_outs rets) hrel.
+    by rewrite !map_drop; apply.
+  have htrs : truncate_vals
+      (map eval_atype (map atype_to_reg (drop (extern_num_outs rets) args)))
+      (drop (extern_num_outs rets) vs') =
+      ok (drop (extern_num_outs rets) vs'').
+    have := @truncate_vals_drop
+      (map eval_atype (map atype_to_reg args)) vs' vs''
+      (extern_num_outs rets) htr.
+    by rewrite -!map_drop.
+  have [vs2' [htr2 hder2]] :=
+    @deref_vals_encode_args m (drop (extern_num_outs rets) args)
+      (drop (extern_num_outs rets) vs) (drop (extern_num_outs rets) vs')
+      bss hty' henc hrel'.
+  have hvs2' : vs2' = drop (extern_num_outs rets) vs''.
+    by move: htrs; rewrite htr2 => /ok_inj.
+  rewrite hvs2' in hder2.
+  by rewrite (extern_inputs_drop rets args)
+             (extern_input_values_drop rets vs'').
+Qed.
+
 Lemma alloc_extern_argP table rmap vme m0_ s1 s2 ty e e' v :
   valid_state pmap glob_size rsp rip Slots Addr Writable Align P
     table rmap vme m0_ s1 s2 ->
