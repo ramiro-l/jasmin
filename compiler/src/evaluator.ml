@@ -40,10 +40,8 @@ let rec run_syscall_itree ii t =
   | VisF (Coq_inr1(Coq_inl1(len)), k) ->
     let ans = Syscall_ocaml.get_random len in
     run_syscall_itree ii (k (Obj.magic ans))
-  | VisF (Coq_inr1(Coq_inr1(Syscall.Ext (_, vs))), k) ->
-    (* Placeholder: el modelo de oraculos de Coq interpreta ExternFun como
-       eco de sus argumentos. *)
-    run_syscall_itree ii (k (Obj.magic vs))
+  | VisF (Coq_inr1(Coq_inr1(Syscall.Ext (_, _))), _) ->
+    raise (Eval_error (ii, ErrSemUndef))
 
 let of_val_z ii v : coq_Z =
   Obj.magic (exn_exec ii (of_val Coq_cint v))

@@ -76,3 +76,8 @@ let () =
   let prog = load_file "../success/common/literal-arrays.jazz" in
   let w z = Jasmin.(Values.Vword (U32, Conv.word_of_z U32 z)) in
   exec prog [] "test_string" [ w Z.zero ]
+
+let () =
+  let prog = load_file "extern.jazz" in
+  let w z = Jasmin.(Values.Vword (U64, Conv.word_of_z U64 z)) in
+  exec prog [] "call_extern" [ w Z.one; w (Z.of_int 2) ]
