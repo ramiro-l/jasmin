@@ -222,6 +222,7 @@ let eq_pmod_item x y =
   | MIglobal (x, i), MIglobal (y, j) -> eq_pvar x y && eq_pgexpr i j
   | MIextern e, MIextern f ->
       String.equal e.e_name.fn_name f.e_name.fn_name
+      && eq_annotations e.e_annot f.e_annot
       && List.for_all2 eq_gety e.e_tyin f.e_tyin
       && List.for_all2 eq_gety e.e_tyout f.e_tyout
   | (MIfun _ | MIparam _ | MIglobal _ | MIextern _), _ -> false

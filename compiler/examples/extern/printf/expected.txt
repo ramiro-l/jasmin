@@ -1,1 +1,4 @@
-I am 20 years old
+Birthday details.
+I am 19 years old
+In 7 days I'm 20
+Born on 20/7/2006.

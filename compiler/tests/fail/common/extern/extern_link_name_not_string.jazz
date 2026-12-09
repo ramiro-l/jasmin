@@ -1,0 +1,2 @@
+#[link_name = 42]
+extern fn f(u32 x) -> u32;

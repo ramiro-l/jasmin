@@ -80,6 +80,18 @@ let int dfl arg =
 
   on_attribute ~on_empty ~on_int:(fun _loc _nid i -> i) ~on_string error arg
 
+let string dfl arg =
+  let error loc nid =
+    error_attribute loc nid Format.pp_print_string "a string"
+      Format.pp_print_string dfl
+  in
+  let on_empty loc nid () =
+    match dfl with Some s -> s | None -> error loc nid
+  in
+  let on_string _loc _nid s = s in
+  let on_id _loc _nid s = s in
+  on_attribute ~on_empty ~on_id ~on_string error arg
+
 let pos_int dfl ((id, _) as arg) =
   let i = int dfl arg in
   if Z.lt i Z.zero then

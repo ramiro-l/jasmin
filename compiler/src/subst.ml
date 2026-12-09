@@ -352,6 +352,35 @@ let rec constant_of_expr (e: Prog.expr) : Z.t =
 
   | _ -> raise NotAConstantExpr
 
+let process_extern_annotations (prog : ('info, 'asm) pprog) =
+  let link_names =
+    List.filter_map (function
+      | MIextern e ->
+        Option.map (fun link_name -> (e.e_name.fn_name, link_name))
+          (Annot.ensure_uniq1 "link_name" (Annot.string None) e.e_annot)
+      | _ -> None) prog in
+  let rename_syscall = function
+    | Syscall_t.ExternFun (name, tin, tout) ->
+      let name = Option.default name (List.assoc_opt name link_names) in
+      Syscall_t.ExternFun (name, tin, tout)
+    | Syscall_t.RandomBytes _ as o -> o in
+  let rec rename_instr i =
+    match i.i_desc with
+    | Csyscall (xs, o, es) ->
+      { i with i_desc = Csyscall (xs, rename_syscall o, es) }
+    | Cif (e, c1, c2) ->
+      { i with i_desc = Cif (e, rename_stmt c1, rename_stmt c2) }
+    | Cfor (x, r, c) ->
+      { i with i_desc = Cfor (x, r, rename_stmt c) }
+    | Cwhile (a, c, e, info, c') ->
+      { i with i_desc = Cwhile (a, rename_stmt c, e, info, rename_stmt c') }
+    | Cassgn _ | Copn _ | Ccall _ | Cassert _ -> i
+  and rename_stmt c = List.map rename_instr c in
+  let rename_item = function
+    | MIfun fd -> MIfun { fd with f_body = rename_stmt fd.f_body }
+    | (MIparam _ | MIglobal _ | MIextern _) as item -> item in
+  List.map rename_item prog
+
 let remove_params (prog : ('info, 'asm) pprog) =
   let globals, prog = psubst_prog prog in
   let globals, prog = isubst_prog globals prog in

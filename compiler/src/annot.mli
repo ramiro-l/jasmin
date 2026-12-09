@@ -47,6 +47,11 @@ val int :
   Annotations.annotation ->
   Z.t
 
+val string :
+  Annotations.symbol option ->
+  Annotations.annotation ->
+  Annotations.symbol
+
 val pos_int :
   Z.t option ->
   Annotations.annotation ->

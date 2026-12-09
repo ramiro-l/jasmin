@@ -343,10 +343,11 @@ let pp_extern_rty =
          arrow ()
          (pp_list ", " pp_type) tys)
 
-let pp_externfundef fmt { pex_name ; pex_args ; pex_rty } =
+let pp_externfundef fmt { pex_annot ; pex_name ; pex_args ; pex_rty } =
   F.fprintf
     fmt
-    "%a %a %a(%a)%a;"
+    "%a%a %a %a(%a)%a;"
+    pp_annotations pex_annot
     kw "extern"
     kw "fn"
     dname (L.unloc pex_name)

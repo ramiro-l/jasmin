@@ -1,11 +1,34 @@
 param int LEN = 19;
 
-extern fn printf(u8[LEN] fmt, u32 arg);
+#[link_name = "printf"]
+extern fn print(u8[LEN] fmt);
+
+namespace print {
+  #[link_name = "printf"]
+  extern fn _u32_(u8[LEN] fmt, u32 arg);
+
+  #[link_name = "printf"]
+  extern fn _u32_u32_(u8[LEN] fmt, u32 arg1, u32 arg2);
+
+  #[link_name = "printf"]
+  extern fn _u32_u32_u32_(u8[LEN] fmt, u32 arg1, u32 arg2, u32 arg3);
+}
 
 export fn main() -> reg u32 {
-  global u8[LEN] fmt = "I am %d years old\n\x00";
-  reg u32 years = 20;
-  @printf(fmt, years);
+  global u8[LEN] title = "Birthday details.\n\x00";
+  @print(title);
+
+  global u8[LEN] age_fmt = "I am %d years old\n\x00";
+  reg u32 age = 19;
+  @print::_u32_(age_fmt, age);
+
+  global u8[LEN] countdown_fmt = "In %d days I'm %d\n\x00";
+  reg u32 days = 7, next_age = 20;
+  @print::_u32_u32_(countdown_fmt, days, next_age);
+
+  global u8[LEN] birth_fmt = "Born on %d/%d/%d.\n\x00";
+  reg u32 day = 20, month = 7, year = 2006;
+  @print::_u32_u32_u32_(birth_fmt, day, month, year);
 
   reg u32 SUCCESS = 0;
   return SUCCESS;

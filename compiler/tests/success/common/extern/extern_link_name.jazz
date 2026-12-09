@@ -1,0 +1,19 @@
+#[link_name = "add"]
+extern fn add_plain(u32 x, u32 y) -> u32;
+
+namespace A {
+  #[link_name = "add"]
+  extern fn add_namespaced(u32 x, u32 y) -> u32;
+}
+
+export fn run_plain(reg u32 a b) -> reg u32 {
+  reg u32 r;
+  r = @add_plain(a, b);
+  return r;
+}
+
+export fn run_namespaced(reg u32 a b) -> reg u32 {
+  reg u32 r;
+  r = @A::add_namespaced(a, b);
+  return r;
+}

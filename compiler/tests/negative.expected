@@ -885,51 +885,75 @@ fail/common/extern/extern_call_wrong_return_count.jazz:
 
 fail/common/extern/extern_decl_duplicate.jazz:
 
-"fail/common/extern/extern_decl_duplicate.jazz", line 2 (0-23): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate.jazz", line 1 (0-23)
+"fail/common/extern/extern_decl_duplicate.jazz", line 1 (23) to line 2 (23): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate.jazz", line 1 (0-23)
 
 fail/common/extern/extern_decl_duplicate.jazz:
 
-"fail/common/extern/extern_decl_duplicate.jazz", line 2 (0-23): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate.jazz", line 1 (0-23)
+"fail/common/extern/extern_decl_duplicate.jazz", line 1 (23) to line 2 (23): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate.jazz", line 1 (0-23)
 
 fail/common/extern/extern_decl_duplicate.jazz:
 
-"fail/common/extern/extern_decl_duplicate.jazz", line 2 (0-23): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate.jazz", line 1 (0-23)
+"fail/common/extern/extern_decl_duplicate.jazz", line 1 (23) to line 2 (23): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate.jazz", line 1 (0-23)
 
 fail/common/extern/extern_decl_duplicate_global_and_namespace.jazz:
 
-"fail/common/extern/extern_decl_duplicate_global_and_namespace.jazz", line 4 (2-30): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_global_and_namespace.jazz", line 1 (0-28)
+"fail/common/extern/extern_decl_duplicate_global_and_namespace.jazz", line 3 (13) to line 4 (30): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_global_and_namespace.jazz", line 1 (0-28)
 
 fail/common/extern/extern_decl_duplicate_global_and_namespace.jazz:
 
-"fail/common/extern/extern_decl_duplicate_global_and_namespace.jazz", line 4 (2-30): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_global_and_namespace.jazz", line 1 (0-28)
+"fail/common/extern/extern_decl_duplicate_global_and_namespace.jazz", line 3 (13) to line 4 (30): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_global_and_namespace.jazz", line 1 (0-28)
 
 fail/common/extern/extern_decl_duplicate_global_and_namespace.jazz:
 
-"fail/common/extern/extern_decl_duplicate_global_and_namespace.jazz", line 4 (2-30): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_global_and_namespace.jazz", line 1 (0-28)
+"fail/common/extern/extern_decl_duplicate_global_and_namespace.jazz", line 3 (13) to line 4 (30): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_global_and_namespace.jazz", line 1 (0-28)
 
 fail/common/extern/extern_decl_duplicate_namespace.jazz:
 
-"fail/common/extern/extern_decl_duplicate_namespace.jazz", line 3 (2-25): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_namespace.jazz", line 2 (2-25)
+"fail/common/extern/extern_decl_duplicate_namespace.jazz", line 2 (25) to line 3 (25): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_namespace.jazz", line 1 (13) to line 2 (25)
 
 fail/common/extern/extern_decl_duplicate_namespace.jazz:
 
-"fail/common/extern/extern_decl_duplicate_namespace.jazz", line 3 (2-25): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_namespace.jazz", line 2 (2-25)
+"fail/common/extern/extern_decl_duplicate_namespace.jazz", line 2 (25) to line 3 (25): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_namespace.jazz", line 1 (13) to line 2 (25)
 
 fail/common/extern/extern_decl_duplicate_namespace.jazz:
 
-"fail/common/extern/extern_decl_duplicate_namespace.jazz", line 3 (2-25): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_namespace.jazz", line 2 (2-25)
+"fail/common/extern/extern_decl_duplicate_namespace.jazz", line 2 (25) to line 3 (25): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_namespace.jazz", line 1 (13) to line 2 (25)
 
 fail/common/extern/extern_decl_duplicate_nested_namespace.jazz:
 
-"fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 5 (4-32): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 2 (2-30)
+"fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 4 (15) to line 5 (32): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 1 (13) to line 2 (30)
 
 fail/common/extern/extern_decl_duplicate_nested_namespace.jazz:
 
-"fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 5 (4-32): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 2 (2-30)
+"fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 4 (15) to line 5 (32): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 1 (13) to line 2 (30)
 
 fail/common/extern/extern_decl_duplicate_nested_namespace.jazz:
 
-"fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 5 (4-32): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 2 (2-30)
+"fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 4 (15) to line 5 (32): The external function foo is already declared at "fail/common/extern/extern_decl_duplicate_nested_namespace.jazz", line 1 (13) to line 2 (30)
+
+fail/common/extern/extern_link_name_duplicate.jazz:
+
+"fail/common/extern/extern_link_name_duplicate.jazz", line 1 (2-11): only one of the attribute link_name, link_name is expected
+
+fail/common/extern/extern_link_name_duplicate.jazz:
+
+"fail/common/extern/extern_link_name_duplicate.jazz", line 1 (2-11): only one of the attribute link_name, link_name is expected
+
+fail/common/extern/extern_link_name_duplicate.jazz:
+
+"fail/common/extern/extern_link_name_duplicate.jazz", line 1 (2-11): only one of the attribute link_name, link_name is expected
+
+fail/common/extern/extern_link_name_not_string.jazz:
+
+"fail/common/extern/extern_link_name_not_string.jazz", line 1 (14-16): attribute for “link_name” should be a string
+
+fail/common/extern/extern_link_name_not_string.jazz:
+
+"fail/common/extern/extern_link_name_not_string.jazz", line 1 (14-16): attribute for “link_name” should be a string
+
+fail/common/extern/extern_link_name_not_string.jazz:
+
+"fail/common/extern/extern_link_name_not_string.jazz", line 1 (14-16): attribute for “link_name” should be a string
 
 fail/common/inline-remains.jazz:
 
@@ -2118,7 +2142,7 @@ Allowed args are:
   [[reg]; [reg; mem (glob allowed)]]
 
 Statistics:
-	Annots:      4
+	Annots:     10
 	Pretyping: 118
 	Parsing:     4
 	Typing:     11

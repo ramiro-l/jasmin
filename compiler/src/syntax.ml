@@ -455,6 +455,7 @@ type pfundef = {
 type pexternfun_paramdecl = ptype * pident list
 
 type pexternfundef = {
+  pex_annot : pannotations;
   pex_name : pident;
   pex_args : pexternfun_paramdecl list;
   pex_rty  : ptype list option;

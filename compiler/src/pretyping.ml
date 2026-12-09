@@ -2626,6 +2626,7 @@ let tt_externfundef (arch_info : 'asm P.arch_info) (env0 : 'asm Env.env) loc (pe
   let fdef =
     P.{ e_loc   = loc;
         e_name  = P.F.mk (L.unloc pe.pex_name);
+        e_annot = pannot_to_annotations pe.pex_annot;
         e_tyin  = fs_tin;
         e_tyout = fs_tout } in
   Env.ExternFuns.push env0 fdef {fs_tin; fs_tout}

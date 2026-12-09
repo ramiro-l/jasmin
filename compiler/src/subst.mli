@@ -6,6 +6,8 @@ val gsubst_func : (?loc:L.t -> 'ty1 -> 'ty2) -> ('ty1 ggvar -> 'ty2 gexpr) -> ('
 (* apply a substitution within a function *)
 val subst_func : ('ty gvar_i -> 'ty gexpr) -> ('ty, 'info, 'asm) gfunc -> ('ty, 'info, 'asm) gfunc
 
+val process_extern_annotations : ('info, 'asm) pprog -> ('info, 'asm) pprog
+
 (* replace parameter by their definition everywhere in the program *)
 val remove_params : ('info, 'asm) pprog -> ('info, 'asm) prog
 
