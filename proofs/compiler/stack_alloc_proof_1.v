@@ -6105,9 +6105,11 @@ Lemma alloc_call_arg_aux_sub_region table rmap0 rmap vme m0 s1 s2 opi e1 rmap2 b
   sem_pexpr wdb [::] s2 e2 = ok v2 -> [/\
     forall b sr, bsr = Some (b, sr) ->
       wf_sub_region vme sr (type_of_val v1)
-      /\ (forall addr, sub_region_addr vme sr = ok addr -> v2 = Vword addr) &
+      /\ (forall addr, sub_region_addr vme sr = ok addr -> v2 = Vword addr),
     forall sr, bsr = Some (true, sr) ->
-      incl rmap2 (set_clear_pure rmap sr)].
+      incl rmap2 (set_clear_pure rmap sr) &
+    forall b sr, bsr = Some (b, sr) ->
+      exists x, e1 = Pvar x /\ type_of_val v1 = eval_atype x.(gv).(vtype)].
 Proof using wf_pmap0.
   move=> hvs.
   rewrite /alloc_call_arg_aux.
@@ -6116,7 +6118,7 @@ Proof using wf_pmap0.
   case: opi => [pi|]; last first.
   + case hlx: get_local => //.
     t_xrbindP=> /check_diffP hnnew _ <- _ _ _.
-    by split.
+    by split; done.
   case hlx: get_local => [pk|//].
   case: pk hlx => // p hlx.
   t_xrbindP=> -[sr _] /get_sub_region_statusP [hsr ->] /=.
@@ -6143,9 +6145,11 @@ Proof using wf_pmap0.
     rewrite ok_addr.
     move=> _ [<-].
     by reflexivity.
-  move=> _ [hw <-].
-  move: hclear; rewrite hw => /set_clearP [_ ->].
-  by apply incl_refl.
+  + move=> _ [hw <-].
+    move: hclear; rewrite hw => /set_clearP [_ ->].
+    by apply incl_refl.
+  move=> b sr0 _.
+  by exists {| gv := x; gs := Slocal |}; split=> //.
 Qed.
 
 (* This predicates states that sub-region [sr] is cleared in [rmap]. It is a bit
@@ -6231,7 +6235,7 @@ Proof using wf_pmap0.
   t_xrbindP=> _ _ _ + hnnone hwfsr0 hwfst0 [rmap1 [bsr e]] halloc [rmap2 l] /=
     hallocs <- <- varg1 hvarg1 vargs1 hvargs1 <- /=.
   t_xrbindP=> _ varg2 hvarg2 vargs2 hvargs2 <-.
-  have [haddr hclear] := alloc_call_arg_aux_sub_region hvs halloc hvarg1 hvarg2.
+  have [haddr hclear _] := alloc_call_arg_aux_sub_region hvs halloc hvarg1 hvarg2.
   have [hincl hinclr hnnone2] := alloc_call_arg_aux_incl hnnone halloc.
   have hwfsr := [elaborate wfr_wf].
   have [hwfsr1 hwfst1] :=
@@ -7140,18 +7144,24 @@ Proof.
       case hrec: (alloc_extern_res pmap srs rmap1 ts
                   (if is_aarr abool then k.+1 else k) rs)
         => [[rmap2' rs2']|err] /=.
-      * move=> H; inversion H; subst.
+      * move=> H0; inversion H0; subst.
+      move=> H; inversion H; subst.
         move=> hforall hvarsz.
-        have hvarsz1 := wfr_VARS_ZONE_alloc_lval hlval hvarsz.
+        have hlval' : alloc_lval_call pmap srs rmap1 r1 None = ok (rmap1, r1)
+          by rewrite /alloc_lval_call /= hlval.
+        have hvarsz1 := wfr_VARS_ZONE_alloc_lval_call hlval' hforall hvarsz.
         by apply: ih k rmap1 rmap2_out rs2' rs hrec hforall hvarsz1.
       * by [].
     + t_xrbindP=> -[rmap1 r1] hlval.
       case hrec: (alloc_extern_res pmap srs rmap1 ts
                   (if is_aarr aint then k.+1 else k) rs)
         => [[rmap2' rs2']|err] /=.
-      * move=> H; inversion H; subst.
+      * move=> H0; inversion H0; subst.
+      move=> H; inversion H; subst.
         move=> hforall hvarsz.
-        have hvarsz1 := wfr_VARS_ZONE_alloc_lval hlval hvarsz.
+        have hlval' : alloc_lval_call pmap srs rmap1 r1 None = ok (rmap1, r1)
+          by rewrite /alloc_lval_call /= hlval.
+        have hvarsz1 := wfr_VARS_ZONE_alloc_lval_call hlval' hforall hvarsz.
         by apply: ih k rmap1 rmap2_out rs2' rs hrec hforall hvarsz1.
       * by [].
     + t_xrbindP=> -[rmap1 r1] hlval.
@@ -7169,9 +7179,12 @@ Proof.
     case hrec: (alloc_extern_res pmap srs rmap1 ts
                 (if is_aarr (aword ws) then k.+1 else k) rs)
       => [[rmap2' rs2']|err] /=.
-    * move=> H; inversion H; subst.
+    * move=> H0; inversion H0; subst.
+      move=> H; inversion H; subst.
       move=> hforall hvarsz.
-      have hvarsz1 := wfr_VARS_ZONE_alloc_lval hlval hvarsz.
+      have hlval' : alloc_lval_call pmap srs rmap1 r1 None = ok (rmap1, r1)
+        by rewrite /alloc_lval_call /= hlval.
+      have hvarsz1 := wfr_VARS_ZONE_alloc_lval_call hlval' hforall hvarsz.
       by apply: ih k rmap1 rmap2_out rs2' rs hrec hforall hvarsz1.
     * by [].
 Qed.
@@ -7195,20 +7208,26 @@ Proof.
       case hrec: (alloc_extern_res pmap srs rmap1 ts
                   (if is_aarr abool then k.+1 else k) rs)
         => [[rmap2' rs2']|err] /=.
-      * move=> H; inversion H; subst.
+      * move=> H0; inversion H0; subst.
+      move=> H; inversion H; subst.
         move=> hforall hvarsz hvarss.
-        have hvarsz1 := wfr_VARS_ZONE_alloc_lval hlval hvarsz.
-        have hvarss1 := wfr_VARS_STATUS_alloc_lval hlval hvarsz hvarss.
+        have hlval' : alloc_lval_call pmap srs rmap1 r1 None = ok (rmap1, r1)
+          by rewrite /alloc_lval_call /= hlval.
+        have hvarsz1 := wfr_VARS_ZONE_alloc_lval_call hlval' hforall hvarsz.
+        have hvarss1 := wfr_VARS_STATUS_alloc_lval_call hlval' hvarss.
         by apply: ih k rmap1 rmap2_out rs2' rs hrec hforall hvarsz1 hvarss1.
       * by [].
     + t_xrbindP=> -[rmap1 r1] hlval.
       case hrec: (alloc_extern_res pmap srs rmap1 ts
                   (if is_aarr aint then k.+1 else k) rs)
         => [[rmap2' rs2']|err] /=.
-      * move=> H; inversion H; subst.
+      * move=> H0; inversion H0; subst.
+      move=> H; inversion H; subst.
         move=> hforall hvarsz hvarss.
-        have hvarsz1 := wfr_VARS_ZONE_alloc_lval hlval hvarsz.
-        have hvarss1 := wfr_VARS_STATUS_alloc_lval hlval hvarsz hvarss.
+        have hlval' : alloc_lval_call pmap srs rmap1 r1 None = ok (rmap1, r1)
+          by rewrite /alloc_lval_call /= hlval.
+        have hvarsz1 := wfr_VARS_ZONE_alloc_lval_call hlval' hforall hvarsz.
+        have hvarss1 := wfr_VARS_STATUS_alloc_lval_call hlval' hvarss.
         by apply: ih k rmap1 rmap2_out rs2' rs hrec hforall hvarsz1 hvarss1.
       * by [].
     + t_xrbindP=> -[rmap1 r1] hlval.
@@ -7227,10 +7246,13 @@ Proof.
     case hrec: (alloc_extern_res pmap srs rmap1 ts
                 (if is_aarr (aword ws) then k.+1 else k) rs)
       => [[rmap2' rs2']|err] /=.
-    * move=> H; inversion H; subst.
+    * move=> H0; inversion H0; subst.
+      move=> H; inversion H; subst.
       move=> hforall hvarsz hvarss.
-      have hvarsz1 := wfr_VARS_ZONE_alloc_lval hlval hvarsz.
-      have hvarss1 := wfr_VARS_STATUS_alloc_lval hlval hvarsz hvarss.
+      have hlval' : alloc_lval_call pmap srs rmap1 r1 None = ok (rmap1, r1)
+        by rewrite /alloc_lval_call /= hlval.
+      have hvarsz1 := wfr_VARS_ZONE_alloc_lval_call hlval' hforall hvarsz.
+      have hvarss1 := wfr_VARS_STATUS_alloc_lval_call hlval' hvarss.
       by apply: ih k rmap1 rmap2_out rs2' rs hrec hforall hvarsz1 hvarss1.
     * by [].
 Qed.
@@ -7253,15 +7275,18 @@ Proof.
           (E.stk_ierror_no_var "extern: unsupported signature")) => [u|err] /=.
   - case: (assert (extern_outputs_compat args rets)
             (E.stk_ierror_no_var "extern: output argument type mismatch")) => [u0|err] /=.
-    + t_xrbindP=> -[rmap0 srs] hargs.
-      case: (assert (check_all_disj [::] [::] srs)
-              (E.stk_ierror_no_var "extern: some writable reg ptr are not disjoint")) => [u1|err] /=.
-      * case hres: (alloc_extern_res pmap srs rmap0 rets 0 rs)
-          => [[rmap1 rs0]|err] /=.
-        -- move=> H; inversion H; subst.
-           move=> hvarsz.
-           have [hvarsz1 hforall] := wfr_VARS_ZONE_alloc_extern_args hargs hvarsz.
-           by apply: wfr_VARS_ZONE_alloc_extern_res hres hforall hvarsz1.
+    + case: (assert (check_extern_outputs args es (seq.size args))
+              (E.stk_ierror_no_var "extern: invalid output argument (different type or array size out of range)")) => [u01|err] /=.
+      * t_xrbindP=> -[rmap0 srs] hargs.
+        case: (assert (check_all_disj [::] [::] srs)
+                (E.stk_ierror_no_var "extern: some writable reg ptr are not disjoint")) => [u1|err] /=.
+        -- case hres: (alloc_extern_res pmap srs rmap0 rets 0 rs)
+             => [[rmap1 rs0]|err] /=.
+           ++ move=> H; inversion H; subst.
+              move=> hvarsz.
+              have [hvarsz1 hforall] := wfr_VARS_ZONE_alloc_extern_args hargs hvarsz.
+              by apply: wfr_VARS_ZONE_alloc_extern_res hres hforall hvarsz1.
+           ++ by [].
         -- by [].
       * by [].
     + by [].
@@ -7288,16 +7313,19 @@ Proof.
           (E.stk_ierror_no_var "extern: unsupported signature")) => [u|err] /=.
   - case: (assert (extern_outputs_compat args rets)
             (E.stk_ierror_no_var "extern: output argument type mismatch")) => [u0|err] /=.
-    + t_xrbindP=> -[rmap0 srs] hargs.
-      case: (assert (check_all_disj [::] [::] srs)
-              (E.stk_ierror_no_var "extern: some writable reg ptr are not disjoint")) => [u1|err] /=.
-      * case hres: (alloc_extern_res pmap srs rmap0 rets 0 rs)
-          => [[rmap1 rs0]|err] /=.
-        -- move=> H; inversion H; subst.
-           move=> hvarsz hvarss.
-           have [hvarsz1 hforall] := wfr_VARS_ZONE_alloc_extern_args hargs hvarsz.
-           have hvarss1 := wfr_VARS_STATUS_alloc_extern_args hargs hvarsz hvarss.
-           by apply: wfr_VARS_STATUS_alloc_extern_res hres hforall hvarsz1 hvarss1.
+    + case: (assert (check_extern_outputs args es (seq.size args))
+              (E.stk_ierror_no_var "extern: invalid output argument (different type or array size out of range)")) => [u01|err] /=.
+      * t_xrbindP=> -[rmap0 srs] hargs.
+        case: (assert (check_all_disj [::] [::] srs)
+                (E.stk_ierror_no_var "extern: some writable reg ptr are not disjoint")) => [u1|err] /=.
+        -- case hres: (alloc_extern_res pmap srs rmap0 rets 0 rs)
+             => [[rmap1 rs0]|err] /=.
+           ++ move=> H; inversion H; subst.
+              move=> hvarsz hvarss.
+              have [hvarsz1 hforall] := wfr_VARS_ZONE_alloc_extern_args hargs hvarsz.
+              have hvarss1 := wfr_VARS_STATUS_alloc_extern_args hargs hvarsz hvarss.
+              by apply: wfr_VARS_STATUS_alloc_extern_res hres hforall hvarsz1 hvarss1.
+           ++ by [].
         -- by [].
       * by [].
     + by [].

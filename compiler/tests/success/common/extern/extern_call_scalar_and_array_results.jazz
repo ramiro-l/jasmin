@@ -1,0 +1,24 @@
+/* extern_call_scalar_and_array_results.jazz: an external function returning a
+ * scalar and an array; the scalar goes to a register and is copied afterwards
+ * to wherever it is needed. */
+
+param int N = 4;
+
+extern fn make2(u32[N] dst, u32 seed) -> u32, u32[N];
+
+export fn main(reg u32 seed) -> reg u32 {
+  stack u32[N] a;
+  stack u32[N] b;
+  reg u32 r v;
+  inline int i;
+
+  r, a = @make2(a, seed);
+  b[0] = r;
+
+  v = b[0];
+  for i = 0 to N {
+    r = a[i];
+    v += r;
+  }
+  return v;
+}

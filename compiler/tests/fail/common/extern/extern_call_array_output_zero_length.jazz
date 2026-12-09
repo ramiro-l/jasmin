@@ -1,0 +1,15 @@
+/* extern_call_array_output_zero_length.jazz: an output array of length 0 is
+ * rejected by the stack allocation (an output array must have a positive size)
+ * EXPECTED: failure                                                         */
+
+param int N = 0;
+
+extern fn make(u32[N] dst, u32 seed) -> u32[N];
+
+export fn main(reg u32 seed) -> reg u32 {
+  stack u32[N] a;
+  reg u32 r;
+  a = @make(a, seed);
+  r = seed;
+  return r;
+}

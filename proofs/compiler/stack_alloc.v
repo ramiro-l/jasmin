@@ -1675,6 +1675,32 @@ Definition alloc_extern_arg_info rmap (writable : bool) (ty : atype) (e : pexpr)
   : cexec (region_map * (option (bool * sub_region) * pexpr)) :=
   alloc_call_arg_aux rmap rmap (extern_param_of_ty_w writable ty) e.
 
+(* The bound required by the array writeback: the byte size of an array type
+   must be positive and fit in the address space. *)
+Definition extern_output_bound (ty : atype) : bool :=
+  match ty with
+  | aarr ws len => ((0 <? arr_size ws len) && (arr_size ws len <? wbase Uptr))%Z
+  | _ => true
+  end.
+
+(* The output arguments are written back by the extern call.  For the writeback
+   to be memory-safe, the actual array type of the variable must coincide with
+   the declared argument type (and hence, by [extern_outputs_compat], with the
+   corresponding result type).  We check this explicitly instead of relying on
+   the source type-checker. *)
+Fixpoint check_extern_outputs (args : seq atype) (es : pexprs) (n : nat) : bool :=
+  match n, args, es with
+  | O, _, _ => true
+  | S n', ty :: args', e :: es' =>
+      match e with
+      | Pvar x => (eval_atype (vtype x.(gv)) == eval_atype ty) &&
+                  extern_output_bound ty &&
+                  check_extern_outputs args' es' n'
+      | _ => false
+      end
+  | _, _, _ => false
+  end.
+
 (* Positional convention: the first [extern_num_outs rets] arguments are the
    outputs, hence writable. *)
 Fixpoint alloc_extern_args rmap rets (i : nat) (args : seq atype) (es : pexprs)
@@ -1689,8 +1715,8 @@ Fixpoint alloc_extern_args rmap rets (i : nat) (args : seq atype) (es : pexprs)
   | _, _ => Error (stk_ierror_no_var "extern: invalid number of arguments")
   end.
 
-(* The k-th array result is linked to argument k (same order); scalars use the
-   ordinary lval allocation. *)
+(* The k-th array result is linked to argument k (same order); scalars are
+   restricted to register destinations, as in ordinary calls. *)
 Fixpoint alloc_extern_res srs rmap (rets : seq atype) (k : nat) (rs : lvals)
   : cexec (region_map * lvals) :=
   match rets, rs with
@@ -1699,7 +1725,7 @@ Fixpoint alloc_extern_res srs rmap (rets : seq atype) (k : nat) (rs : lvals)
       Let: (rmap, r) :=
         match t with
         | aarr _ _ => alloc_lval_call srs rmap r (Some k)
-        | _ => alloc_lval rmap r t
+        | _ => alloc_lval_call srs rmap r None
         end in
       Let: (rmap, rs'') :=
         alloc_extern_res srs rmap ts (if is_aarr t then S k else k) rs' in
@@ -1723,6 +1749,8 @@ Fixpoint extern_outputs_compat (args rets : seq atype) : bool :=
         end
       else extern_outputs_compat args ts
   end.
+
+(* TODO: Seguro es mas facil con zip y un all *)
 
 Definition alloc_syscall ii rmap rs o es :=
   add_iinfo ii
@@ -1756,6 +1784,8 @@ Definition alloc_syscall ii rmap rs o es :=
                         (stk_ierror_no_var "extern: unsupported signature") in
         Let _ := assert (extern_outputs_compat args rets)
                         (stk_ierror_no_var "extern: output argument type mismatch") in
+        Let _ := assert (check_extern_outputs args es (seq.size args))
+                        (stk_ierror_no_var "extern: invalid output argument (different type or array size out of range)") in
         Let: (rmap, srs) := alloc_extern_args rmap rets 0 args es in
         Let _ := assert (check_all_disj [::] [::] srs)
                         (stk_ierror_no_var "extern: some writable reg ptr are not disjoint") in

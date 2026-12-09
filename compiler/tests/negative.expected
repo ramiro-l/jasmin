@@ -628,6 +628,27 @@ fail/common/extern/extern_call_array_length.jazz:
 
 "fail/common/extern/extern_call_array_length.jazz", line 12 (2-14): the expression a has type u64[8] while u64[4] is expected
 
+fail/common/extern/extern_call_array_output_zero_length.jazz:
+
+"fail/common/extern/extern_call_array_output_zero_length.jazz", line 12 (2-21):
+internal compilation error in function main:
+  stack allocation: extern: invalid output argument (different type or array size out of range)
+Please report at https://github.com/jasmin-lang/jasmin/issues
+
+fail/common/extern/extern_call_array_output_zero_length.jazz:
+
+"fail/common/extern/extern_call_array_output_zero_length.jazz", line 12 (2-21):
+internal compilation error in function main:
+  stack allocation: extern: invalid output argument (different type or array size out of range)
+Please report at https://github.com/jasmin-lang/jasmin/issues
+
+fail/common/extern/extern_call_array_output_zero_length.jazz:
+
+"fail/common/extern/extern_call_array_output_zero_length.jazz", line 12 (2-21):
+internal compilation error in function main:
+  stack allocation: extern: invalid output argument (different type or array size out of range)
+Please report at https://github.com/jasmin-lang/jasmin/issues
+
 fail/common/extern/extern_call_array_return.jazz:
 
 "fail/common/extern/extern_call_array_return.jazz", line 10 (2-14): the left value r has type u64 while u64[4] is expected
@@ -735,6 +756,48 @@ fail/common/extern/extern_call_on_non_extern.jazz:
 fail/common/extern/extern_call_on_non_extern.jazz:
 
 "fail/common/extern/extern_call_on_non_extern.jazz", line 7 (6-13): unknown external function: `helper`
+
+fail/common/extern/extern_call_scalar_result_to_array_elem.jazz:
+
+"fail/common/extern/extern_call_scalar_result_to_array_elem.jazz", line 13 (2-3):
+internal compilation error in function main:
+  stack allocation: array assignement in lval of a call (b[0])
+Please report at https://github.com/jasmin-lang/jasmin/issues
+
+fail/common/extern/extern_call_scalar_result_to_array_elem.jazz:
+
+"fail/common/extern/extern_call_scalar_result_to_array_elem.jazz", line 13 (2-3):
+internal compilation error in function main:
+  stack allocation: array assignement in lval of a call (b[0])
+Please report at https://github.com/jasmin-lang/jasmin/issues
+
+fail/common/extern/extern_call_scalar_result_to_array_elem.jazz:
+
+"fail/common/extern/extern_call_scalar_result_to_array_elem.jazz", line 13 (2-3):
+internal compilation error in function main:
+  stack allocation: array assignement in lval of a call (b[0])
+Please report at https://github.com/jasmin-lang/jasmin/issues
+
+fail/common/extern/extern_call_scalar_result_to_output_array.jazz:
+
+"fail/common/extern/extern_call_scalar_result_to_output_array.jazz", line 12 (2-3):
+internal compilation error in function main:
+  stack allocation: array assignement in lval of a call (a[0])
+Please report at https://github.com/jasmin-lang/jasmin/issues
+
+fail/common/extern/extern_call_scalar_result_to_output_array.jazz:
+
+"fail/common/extern/extern_call_scalar_result_to_output_array.jazz", line 12 (2-3):
+internal compilation error in function main:
+  stack allocation: array assignement in lval of a call (a[0])
+Please report at https://github.com/jasmin-lang/jasmin/issues
+
+fail/common/extern/extern_call_scalar_result_to_output_array.jazz:
+
+"fail/common/extern/extern_call_scalar_result_to_output_array.jazz", line 12 (2-3):
+internal compilation error in function main:
+  stack allocation: array assignement in lval of a call (a[0])
+Please report at https://github.com/jasmin-lang/jasmin/issues
 
 fail/common/extern/extern_call_type_mismatch.jazz:
 
@@ -2059,4 +2122,4 @@ Statistics:
 	Pretyping: 118
 	Parsing:     4
 	Typing:     11
-	Compile:   219
+	Compile:   228

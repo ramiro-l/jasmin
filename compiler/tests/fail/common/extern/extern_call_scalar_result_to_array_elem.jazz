@@ -1,0 +1,16 @@
+/* extern_call_scalar_result_to_array_elem.jazz: a scalar result of an external
+ * call must be written to a register, not directly to an array element
+ * EXPECTED: failure                                                         */
+
+param int N = 4;
+
+extern fn make2(u32[N] dst, u32 seed) -> u32, u32[N];
+
+export fn main(reg u32 seed) -> reg u32 {
+  stack u32[N] a;
+  stack u32[N] b;
+  reg u32 r;
+  b[0], a = @make2(a, seed);
+  r = a[0];
+  return r;
+}
