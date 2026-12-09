@@ -1,0 +1,60 @@
+require "libc.jinc"
+
+file_mode read_mode = "r\x00";
+file_mode write_mode = "w\x00";
+text line_format = "%s\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
+text usage = "Usage: cp SOURCE DEST\nCopy SOURCE to DEST.\n\nExit status:\n  0  success\n  1  invalid arguments\n\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
+
+inline fn arg(reg u64 argv, inline int index) -> reg u64 {
+  reg u64 value;
+
+  value = [argv + 8 * index];
+  return value;
+}
+
+export fn main(reg u64 argc, reg u64 argv) -> reg u32 {
+  stack text line;
+  reg ptr file_mode mode;
+  reg handle opened, source, target, copy;
+  reg u32 size;
+  reg u64 from_path, to_path, from_arg, to_arg, raw, more;
+  reg u32 status = 0;
+
+  if (argc < 3) {
+    @printf(line_format, usage);
+    status = 1;
+  }
+  if (status == 0) {
+    from_path = arg(argv, 1);
+    to_path = arg(argv, 2);
+
+    mode = read_mode;
+    from_arg = from_path;
+    opened = @fopen(from_arg, mode);
+    source = opened;
+
+    mode = write_mode;
+    to_arg = to_path;
+    opened = @fopen(to_arg, mode);
+    target = opened;
+
+    size = TEXT;
+    copy = source;
+    raw = @fgets(line, size, copy);
+    more = raw;
+    while (more != 0) {
+      copy = target;
+      @fputs(line, copy);
+      size = TEXT;
+      copy = source;
+      raw = @fgets(line, size, copy);
+      more = raw;
+    }
+
+    copy = source;
+    @fclose(copy);
+    copy = target;
+    @fclose(copy);
+  }
+  return status;
+}

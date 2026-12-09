@@ -1,0 +1,48 @@
+require "libc.jinc"
+
+file_mode read_mode = "r\x00";
+text line_format = "%s\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
+text usage = "Usage: cat FILE\nPrint FILE to standard output.\n\nExit status:\n  0  success\n  1  invalid arguments\n\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
+
+inline fn arg(reg u64 argv, inline int index) -> reg u64 {
+  reg u64 value;
+
+  value = [argv + 8 * index];
+  return value;
+}
+
+export fn main(reg u64 argc, reg u64 argv) -> reg u32 {
+  stack text line;
+  reg ptr file_mode mode;
+  reg handle opened, file, copy;
+  reg u32 size;
+  reg u64 path, raw, more;
+  reg u32 status = 0;
+
+  if (argc < 2) {
+    @printf(line_format, usage);
+    status = 1;
+  }
+  if (status == 0) {
+    path = arg(argv, 1);
+    mode = read_mode;
+    opened = @fopen(path, mode);
+    file = opened;
+
+    size = TEXT;
+    copy = file;
+    raw = @fgets(line, size, copy);
+    more = raw;
+    while (more != 0) {
+      @printf(line_format, line);
+      size = TEXT;
+      copy = file;
+      raw = @fgets(line, size, copy);
+      more = raw;
+    }
+
+    copy = file;
+    @fclose(copy);
+  }
+  return status;
+}

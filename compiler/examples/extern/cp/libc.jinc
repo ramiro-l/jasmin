@@ -1,0 +1,12 @@
+param int TEXT = 128;
+
+type text = u8[TEXT];
+type file_mode = u8[2];
+type handle = u64;
+
+extern fn printf(text format, text message);
+
+extern fn fopen(u64 path, file_mode mode) -> handle;
+extern fn fgets(text buffer, u32 size, handle file) -> u64;
+extern fn fputs(text message, handle file);
+extern fn fclose(handle file);
