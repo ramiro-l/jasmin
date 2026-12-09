@@ -423,7 +423,7 @@ Definition nth_value (i : nat) (vs : values) : value :=
 (* Writeback: words are decoded; arrays are written to the output argument
    (positional convention: the k-th array result goes to argument k) and the
    stack value is that pointer. *)
-Fixpoint store_extern_rets (args rets : seq atype) (k : nat)
+Fixpoint store_extern_rets (rets : seq atype) (k : nat)
   (av : values) (bss : seq wseq) (m : mem) : exec (mem * values) :=
   match rets, bss with
   | [::], [::] => ok (m, [::])
@@ -433,15 +433,134 @@ Fixpoint store_extern_rets (args rets : seq atype) (k : nat)
           let pv := nth_value k av in
           Let p := to_pointer pv in
           Let m' := fill_mem m p bs in
-          Let: (m'', vs) := store_extern_rets args ts (S k) av bss' m' in
+          Let: (m'', vs) := store_extern_rets ts (S k) av bss' m' in
           ok (m'', Vword p :: vs)
       | _ =>
           Let v := val_of_wseq (eval_atype t) bs in
-          Let: (m'', vs) := store_extern_rets args ts k av bss' m in
+          Let: (m'', vs) := store_extern_rets ts k av bss' m in
           ok (m'', v :: vs)
       end
   | _, _ => type_error
   end.
+
+Lemma type_error_ok t (x : t) : @type_error t = ok x -> False.
+Proof. by move=> h; move: h; rewrite /type_error. Qed.
+
+(* Decomposition of [store_extern_rets] at an array head. *)
+Lemma store_extern_rets_arr (ws : wsize) (len : Z) ts k av bs bss' m m' vs :
+  store_extern_rets (aarr ws len :: ts) k av (bs :: bss') m = ok (m', vs) ->
+  exists p m'' vs',
+    to_pointer (nth_value k av) = ok p /\
+    fill_mem m p bs = ok m'' /\
+    store_extern_rets ts (S k) av bss' m'' = ok (m', vs') /\
+    vs = Vword p :: vs'.
+Proof.
+  move=> hrec.
+  change ((Let p := to_pointer (nth_value k av) in
+            Let m' := fill_mem m p bs in
+            Let: (m'', vs) := store_extern_rets ts (S k) av bss' m' in
+            ok (m'', Vword p :: vs)) = ok (m', vs)) in hrec.
+  move: hrec; t_xrbindP=> p hp mfill hfill [m'' vs'] hrec' hfin.
+  inversion hfin; subst. clear hfin.
+  by exists p, mfill, vs'; split.
+Qed.
+
+Lemma val_of_wseq_is_defined (t : ctype) bs v :
+  val_of_wseq t bs = ok v -> is_defined v = true.
+Proof.
+  case: t => [| |n|ws] /=.
+  - by move=> h; rewrite /val_of_wseq /= in h.
+  - by move=> h; rewrite /val_of_wseq /= in h.
+  - rewrite /val_of_wseq /=; case: (WArray.fill n bs) => [a|e] //=.
+    by move=> h; apply ok_inj in h; subst v.
+  - rewrite /val_of_wseq /=; case: (assert _ _) => [u|e] //=.
+    by move=> h; apply ok_inj in h; subst v.
+Qed.
+
+(* Decomposition of [store_extern_rets] at a word head. *)
+Lemma store_extern_rets_word (ws : wsize) ts k av bs bss' m m' vs v :
+  val_of_wseq (eval_atype (aword ws)) bs = ok v ->
+  store_extern_rets (aword ws :: ts) k av (bs :: bss') m = ok (m', vs) ->
+  exists vs', store_extern_rets ts k av bss' m = ok (m', vs') /\ vs = v :: vs'.
+Proof.
+  move=> hv hrec.
+  change ((Let v := val_of_wseq (eval_atype (aword ws)) bs in
+            Let: (m'', vs') := store_extern_rets ts k av bss' m in
+            ok (m'', v :: vs')) = ok (m', vs)) in hrec.
+  move: hrec. rewrite hv /=.
+  case htl: (store_extern_rets ts k av bss' m) => [[m'' vs']|e].
+  - rewrite /=. move=> h. have h' := ok_inj h.
+    case: h' => [hm hvs].
+    subst m'. subst vs.
+    by exists vs'.
+  - by move=> h; discriminate h.
+Qed.
+
+(* [store_extern_rets] produces defined values whose types are the stack view of
+   the result signature. *)
+Lemma store_extern_rets_types rets k av bss m m' vs :
+  store_extern_rets rets k av bss m = ok (m', vs) ->
+  all is_defined vs /\
+  [seq type_of_val v | v <- vs] = [seq eval_atype (atype_to_reg t) | t <- rets].
+Proof.
+  move: bss k av m m' vs.
+  elim: rets => [|t ts ih].
+  - move=> bss k av m m' vs.
+    case: bss => [|bs bss'].
+    + move=> /= h. inversion h; subst. split=> //.
+    + by move=> h; rewrite /store_extern_rets /= in h; move: h; rewrite /type_error.
+  - move=> bss k av m m' vs.
+    case: bss => [|bs bss'].
+    + by move=> h; rewrite /store_extern_rets /= in h; move: h; rewrite /type_error.
+    + move=> /=. case: t => [| |ws len|ws] /=.
+      * by move=> h; rewrite /store_extern_rets /= in h; move: h; rewrite /type_error.
+      * by move=> h; rewrite /store_extern_rets /= in h; move: h; rewrite /type_error.
+      * (* aarr *) move=> h.
+        destruct (@store_extern_rets_arr ws len ts k av bs bss' m m' vs h)
+          as [p [mfill [vs' [hp [hfill [hrec hvs]]]]]].
+        subst vs.
+        have [hdef hty] := ih bss' (S k) av mfill m' vs' hrec.
+        split.
+        -- by rewrite /= hdef.
+        -- by rewrite /= hty.
+      * (* aword *) move=> h.
+        move: h; t_xrbindP=> v hv hvval [m'' vs'] hrec hfin /=.
+        subst v.
+        inversion hfin; subst. clear hfin.
+        have [hdef hty] := ih bss' k av m m' vs' hrec.
+        split.
+        ++ by rewrite /= hdef.
+        ++ by rewrite /= hty.
+Qed.
+
+Lemma truncate_val_type_id t v :
+  is_defined v -> type_of_val v = t -> truncate_val t v = ok v.
+Proof.
+  case: v => [b|z|len a|ws w|t0 u] //=.
+  - by move=> _ <-.
+  - by move=> _ <-.
+  - by move=> _ <-; rewrite /truncate_val /= WArray.castK.
+  by move=> _ <-; rewrite /truncate_val /= truncate_word_u.
+Qed.
+
+Lemma truncate_vals_type_id tys vs :
+  all is_defined vs -> [seq type_of_val v | v <- vs] = tys ->
+  truncate_vals tys vs = ok vs.
+Proof.
+  elim: tys vs => [|t ts ih] [|v vs] //=.
+  move=> /andP [] hv hvs [<- h] /=.
+  have hrec := ih vs hvs h.
+  by rewrite (@truncate_val_type_id (type_of_val v) v hv erefl) hrec /=.
+Qed.
+
+Lemma list_ltuple_vals_to_tuple tys vs :
+  all is_defined vs -> [seq type_of_val v | v <- vs] = tys ->
+  exists t, vals_to_tuple tys vs = ok t /\ list_ltuple t = vs.
+Proof.
+  move=> hdef hty.
+  have htr := @truncate_vals_type_id tys vs hdef hty.
+  by have [t [hvt hlt]] := vals_to_tuple_truncate htr; exists t.
+Qed.
 
 Definition exec_externfun_s_store name args rets
   (m : mem)
@@ -450,9 +569,33 @@ Definition exec_externfun_s_store name args rets
   : exec (mem * sem_tuple (sc_out_s (ExternFun name args rets))) :=
   let tout := sc_out_s (ExternFun name args rets) in
   let av := list_ltuple a in
-  Let: (m', vs) := store_extern_rets args rets 0 av rets_bss m in
+  Let: (m', vs) := store_extern_rets rets 0 av rets_bss m in
   Let t := vals_to_tuple tout vs in
   ok (m', t).
+
+(* The [list_ltuple] returned by [exec_externfun_s_store] is exactly the value
+   sequence produced by [store_extern_rets]. *)
+Lemma sc_out_s_extern name args rets :
+  sc_out_s (ExternFun name args rets) =
+  [seq eval_atype (atype_to_reg t) | t <- rets].
+Proof. by rewrite /sc_out_s /syscall_sig_s /= -map_comp. Qed.
+
+Lemma exec_externfun_s_store_ltuple name args rets m
+    (a : sem_tuple (sc_in_s (ExternFun name args rets))) rets_bss m' vs t :
+  store_extern_rets rets 0 (list_ltuple a) rets_bss m = ok (m', vs) ->
+  vals_to_tuple (sc_out_s (ExternFun name args rets)) vs = ok t ->
+  @list_ltuple (sc_out_s (ExternFun name args rets)) t = vs.
+Proof.
+  move=> hstore hvt.
+  have [hdef hty] := store_extern_rets_types hstore.
+  have hty' : [seq type_of_val v | v <- vs] =
+              sc_out_s (ExternFun name args rets).
+  { rewrite sc_out_s_extern. exact: hty. }
+  have [t' [hvt' hlt']] :=
+    @list_ltuple_vals_to_tuple (sc_out_s (ExternFun name args rets)) vs hdef hty'.
+  rewrite hvt' in hvt. apply ok_inj in hvt. subst t'.
+  exact hlt'.
+Qed.
 
 (* Aplica la escritura en memoria para cada syscall. *)
 Definition sem_syscall_store o :
@@ -495,8 +638,8 @@ Proof.
   - move=> al p ws. by rewrite h2 h4.
 Qed.
 
-Lemma store_extern_rets_mem_equiv args rets idx av bss mem0 mem1 vals :
-  store_extern_rets args rets idx av bss mem0 = ok (mem1, vals) ->
+Lemma store_extern_rets_mem_equiv rets idx av bss mem0 mem1 vals :
+  store_extern_rets rets idx av bss mem0 = ok (mem1, vals) ->
   mem_equiv mem0 mem1.
 Proof.
   move: bss idx mem0 mem1 vals.

@@ -93,54 +93,17 @@ Fixpoint extern_rets_cc (k : nat) (rets : seq atype) : seq (option nat) :=
 
 (* Arguments actually sent to the oracle: the first [extern_num_outs] are
    output destinations and must be excluded (their initial contents may be
-   uninitialized). *)
-Fixpoint extern_inputs_aux (rets : seq atype) (i : nat) (args : seq atype)
-  : seq atype :=
-  match args with
-  | [::] => [::]
-  | t :: ts =>
-      if extern_is_output rets i then extern_inputs_aux rets (S i) ts
-      else t :: extern_inputs_aux rets (S i) ts
-  end.
+   uninitialized).  Since the convention is positional, these are exactly the
+   first [extern_num_outs] arguments/values, so this is just a [drop]. *)
+Definition extern_inputs rets args := @drop atype (extern_num_outs rets) args.
 
-Definition extern_inputs rets args := extern_inputs_aux rets 0 args.
-
-Fixpoint extern_input_values_aux (rets : seq atype) (i : nat) (vs : values)
-  : values :=
-  match vs with
-  | [::] => [::]
-  | v :: vs' =>
-      if extern_is_output rets i then extern_input_values_aux rets (S i) vs'
-      else v :: extern_input_values_aux rets (S i) vs'
-  end.
-
-Definition extern_input_values rets vs := extern_input_values_aux rets 0 vs.
-
-Lemma extern_input_values_aux_uincl rets i vs vs' :
-  values_uincl vs vs' ->
-  values_uincl (extern_input_values_aux rets i vs)
-               (extern_input_values_aux rets i vs').
-Proof.
-  move: vs' i. elim: vs => [|v vs ih] vs' i.
-  - case: vs' => [|v' vs'].
-    + by move=> /List_Forall2_inv.
-    + by move=> /List_Forall2_inv.
-  - case: vs' => [|v' vs'].
-    + by move=> /List_Forall2_inv.
-    + move=> /List_Forall2_inv [hv hvs].
-      rewrite /=.
-      case: (extern_is_output rets i) => /=.
-      * by apply: ih.
-      * apply: List.Forall2_cons.
-        + exact: hv.
-        + exact: (ih vs' (S i) hvs).
-Qed.
+Definition extern_input_values rets vs := @drop value (extern_num_outs rets) vs.
 
 Lemma extern_input_values_uincl rets vs vs' :
   values_uincl vs vs' ->
   values_uincl (extern_input_values rets vs)
                (extern_input_values rets vs').
-Proof. exact: extern_input_values_aux_uincl. Qed.
+Proof. by move=> h; apply: Forall2_drop. Qed.
 
 (* -------------------------------------------------------------------------- *)
 (* Before stack alloc ie uprog                                                *)

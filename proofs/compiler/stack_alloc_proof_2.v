@@ -27,90 +27,14 @@ Notation alloc_i    := (alloc_i true).
 Notation alloc_prog := (alloc_prog true).
 
 (* The positional convention drops the first [extern_num_outs rets] arguments
-   from the oracle input.  This is literally a [drop], which lets us reuse the
-   generic [deref_vals_encode_args] on the input suffix. *)
-Lemma extern_is_output_ge rets i :
-  (extern_num_outs rets <= i)%coq_nat -> extern_is_output rets i = false.
-Proof.
-  move=> h. rewrite /extern_is_output.
-  by apply: (Nat.ltb_ge i (extern_num_outs rets)).2.
-Qed.
-
-Lemma extern_inputs_aux_ge rets i args :
-  (extern_num_outs rets <= i)%coq_nat -> extern_inputs_aux rets i args = args.
-Proof.
-  move=> hge. elim: args i hge => [|a args ih] i hge.
-  - by [].
-  - simpl. rewrite (@extern_is_output_ge rets i hge).
-    rewrite (ih (S i)); last by lia.
-    by [].
-Qed.
-
-Lemma extern_inputs_aux_drop rets i args :
-  (i <= extern_num_outs rets)%coq_nat ->
-  extern_inputs_aux rets i args =
-  drop (Nat.sub (extern_num_outs rets) i) args.
-Proof.
-  move=> hle. elim: args i hle => [|a args ih] i hle.
-  - by [].
-  - simpl. rewrite /extern_is_output.
-    case hlt: (Nat.ltb i (extern_num_outs rets)).
-    + move/Nat.ltb_lt: hlt => hlt.
-      rewrite (ih (S i)); last by lia.
-      have ->: Nat.sub (extern_num_outs rets) i =
-               S (Nat.sub (extern_num_outs rets) (S i)) by lia.
-      by rewrite drop_cons.
-    + move/Nat.ltb_ge: hlt => hge.
-      have hgeS : (extern_num_outs rets <= S i)%coq_nat by lia.
-      have ->: Nat.sub (extern_num_outs rets) i = (0 : nat) by lia.
-      by rewrite drop0 (@extern_inputs_aux_ge rets (S i) args hgeS).
-Qed.
-
+   from the oracle input; this is the definition of [extern_inputs]. *)
 Lemma extern_inputs_drop rets args :
   extern_inputs rets args = drop (extern_num_outs rets) args.
-Proof.
-  rewrite /extern_inputs.
-  have h := @extern_inputs_aux_drop rets 0 args (Nat.le_0_l _).
-  by rewrite h Nat.sub_0_r.
-Qed.
-
-Lemma extern_input_values_aux_ge rets i vs :
-  (extern_num_outs rets <= i)%coq_nat -> extern_input_values_aux rets i vs = vs.
-Proof.
-  move=> hge. elim: vs i hge => [|v vs ih] i hge.
-  - by [].
-  - simpl. rewrite (@extern_is_output_ge rets i hge).
-    rewrite (ih (S i)); last by lia.
-    by [].
-Qed.
-
-Lemma extern_input_values_aux_drop rets i vs :
-  (i <= extern_num_outs rets)%coq_nat ->
-  extern_input_values_aux rets i vs =
-  drop (Nat.sub (extern_num_outs rets) i) vs.
-Proof.
-  move=> hle. elim: vs i hle => [|v vs ih] i hle.
-  - by [].
-  - simpl. rewrite /extern_is_output.
-    case hlt: (Nat.ltb i (extern_num_outs rets)).
-    + move/Nat.ltb_lt: hlt => hlt.
-      rewrite (ih (S i)); last by lia.
-      have ->: Nat.sub (extern_num_outs rets) i =
-               S (Nat.sub (extern_num_outs rets) (S i)) by lia.
-      by rewrite drop_cons.
-    + move/Nat.ltb_ge: hlt => hge.
-      have hgeS : (extern_num_outs rets <= S i)%coq_nat by lia.
-      have ->: Nat.sub (extern_num_outs rets) i = (0 : nat) by lia.
-      by rewrite drop0 (@extern_input_values_aux_ge rets (S i) vs hgeS).
-Qed.
+Proof. by []. Qed.
 
 Lemma extern_input_values_drop rets vs :
   extern_input_values rets vs = drop (extern_num_outs rets) vs.
-Proof.
-  rewrite /extern_input_values.
-  have h := @extern_input_values_aux_drop rets 0 vs (Nat.le_0_l _).
-  by rewrite h Nat.sub_0_r.
-Qed.
+Proof. by []. Qed.
 
 Lemma all_drop T (p : T -> bool) n (s : seq T) :
   all p s -> all p (drop n s).
@@ -152,6 +76,41 @@ Lemma truncate_vals_drop tys vs vs' n :
   truncate_vals (drop n tys) (drop n vs) = ok (drop n vs').
 Proof.
   rewrite /truncate_vals. exact: mapM2_drop.
+Qed.
+
+(* The [i]-th array result of a result signature (used to state the size of
+   the region written by the [i]-th positional output). *)
+Fixpoint nth_aarr (rets : seq atype) (i : nat) : option atype :=
+  match rets with
+  | [::] => None
+  | t :: ts =>
+      if is_aarr t then
+        match i with O => Some t | S j => nth_aarr ts j end
+      else nth_aarr ts i
+  end.
+
+(* Decomposition of [vals_of_wseqs] for a word head. *)
+Lemma vals_of_wseqs_word ws ts bs bss' v vs_src :
+  val_of_wseq (cword ws) bs = ok v ->
+  vals_of_wseqs (cword ws :: ts) (bs :: bss') = ok vs_src ->
+  exists vs_tail, vals_of_wseqs ts bss' = ok vs_tail /\ vs_src = v :: vs_tail.
+Proof.
+  move=> hv hsrc.
+  move: hsrc; rewrite /vals_of_wseqs hv /=.
+  t_xrbindP=> vs_tail htl hfinal.
+  exists vs_tail; split; [exact: htl | by inversion hfinal].
+Qed.
+
+(* Decomposition of [vals_of_wseqs] for an array head. *)
+Lemma vals_of_wseqs_arr ws len ts bs bss' a vs_src :
+  WArray.fill (arr_size ws len) bs = ok a ->
+  vals_of_wseqs (carr (arr_size ws len) :: ts) (bs :: bss') = ok vs_src ->
+  exists vs_tail, vals_of_wseqs ts bss' = ok vs_tail /\ vs_src = Varr a :: vs_tail.
+Proof.
+  move=> hwf hsrc.
+  move: hsrc; rewrite /vals_of_wseqs /val_of_wseq hwf /=.
+  t_xrbindP=> vs_tail htl hfinal.
+  exists vs_tail; split; [exact: htl | by inversion hfinal].
 Qed.
 
 Section INIT.
@@ -3817,6 +3776,203 @@ Proof.
     by rewrite (hread _ _ hi') /= ih.
 Qed.
 
+Lemma value_in_mem_fill m m' n (a : WArray.array n) p bs :
+  0 <= n -> n < wbase Uptr ->
+  WArray.fill n bs = ok a ->
+  fill_mem m p bs = ok m' ->
+  value_in_mem m' (Varr a) (Vword p).
+Proof.
+  move=> hn0 hnb hfill hfm.
+  exists p; split=> //.
+  move=> off w hget.
+  have [hoff0 hoffn] := get_val_byte_bound (v := Varr a) hget.
+  have hoffn' : off < n by exact hoffn.
+  have hoffw : off < wbase Uptr by clear -hoffn' hnb; lia.
+  have hsz : Z.of_nat (size bs) = n.
+    rewrite -(WArray.fill_size hfill).
+    exact: (Z2Nat.id n hn0).
+  move: hget; rewrite /get_val_byte /= (WArray.fill_get8 hfill).
+  move=> hread.
+  have hcond : ((0 <=? off) && (off <? n)) = true.
+    by apply/andP; split; [apply/Z.leb_le | apply/Z.ltb_lt]; clear -hoff0 hoffn'; lia.
+  move: hread; rewrite hcond => -[<-].
+  have hbnd : Z.of_nat (size bs) <= wbase Uptr by rewrite hsz; clear -hnb; lia.
+  rewrite (fill_mem_read8_no_overflow hbnd hfm (conj hoff0 hoffw)).
+  have hcond2 : ((0 <=? off) && (off <? Z.of_nat (size bs))) = true.
+    by apply/andP; split; [apply/Z.leb_le | apply/Z.ltb_lt]; clear -hoff0 hoffn' hsz; lia.
+  by rewrite hcond2.
+Qed.
+
+(* [store_extern_rets] only writes at the output pointers; if those regions are
+   disjoint from a fixed region [(p,n)], the values readable there are preserved. *)
+Lemma value_in_mem_store_rets rets k av bss m m' vs vs_src
+    (p : pointer) (n : Z) (a : WArray.array n) :
+  (forall i wi li, nth_aarr rets i = Some (aarr wi li) -> 0 <= arr_size wi li) ->
+  (forall i wi li pi, nth_aarr rets i = Some (aarr wi li) ->
+     to_pointer (nth_value (k + i) av) = ok pi ->
+     memory_model.disjoint_zrange pi (arr_size wi li) p n) ->
+  vals_of_wseqs (map eval_atype rets) bss = ok vs_src ->
+  value_in_mem m (Varr a) (Vword p) ->
+  store_extern_rets rets k av bss m = ok (m', vs) ->
+  value_in_mem m' (Varr a) (Vword p).
+Proof.
+  move=> hpos hdisj hsrc hvim hrec.
+  move: hpos hdisj hsrc hvim hrec.
+  elim: rets bss k m m' vs vs_src => [|t ts ih].
+  - move=> [|bs bss'] k m m' vs vs_src hpos hdisj hsrc hvim hrec.
+    + move: hrec => /= [<- _]. exact hvim.
+    + by discriminate hsrc.
+  - move=> [|bs bss'] k m m' vs vs_src hpos hdisj hsrc hvim hrec.
+    + by discriminate hsrc.
+    + move: hpos hdisj hsrc hrec.
+      case: t => [| |ws len|ws] hpos hdisj hsrc hrec.
+      + by move: hsrc => /=.
+      + by move: hsrc => /=.
+      + (* aarr *)
+        case hfill: (WArray.fill (arr_size ws len) bs) => [arr|e].
+        - have [vs_tail [htl _]] :=
+            @vals_of_wseqs_arr ws len (map eval_atype ts) bs bss' arr vs_src hfill hsrc.
+          move: hrec => /=.
+          t_xrbindP=> p0 hptr mfill hfillm [m'' vs'] hrec' hfin.
+          inversion hfin; subst m' vs.
+          have hszs : Z.of_nat (size bs) = arr_size ws len
+            by rewrite -(WArray.fill_size hfill)
+                 (Z2Nat.id (arr_size ws len) (hpos O ws len (erefl _))).
+          have hpos' : forall i wi li, nth_aarr ts i = Some (aarr wi li) -> 0 <= arr_size wi li.
+            by move=> i wi li hty; exact: (hpos (S i) wi li hty).
+          have hdisj' : forall i wi li pi, nth_aarr ts i = Some (aarr wi li) ->
+              to_pointer (nth_value (S k + i) av) = ok pi ->
+              memory_model.disjoint_zrange pi (arr_size wi li) p n.
+            move=> i wi li pi hty hp.
+            have hp' : to_pointer (nth_value (k + S i) av) = ok pi by rewrite -addSnnS; exact hp.
+            exact: (hdisj (S i) wi li pi hty hp').
+          have hvim' : value_in_mem mfill (Varr a) (Vword p).
+            move: hvim => [q [heq hread]]. inversion heq; subst q; clear heq.
+            exists p; split=> //.
+            move=> off w hget.
+            have [hoff0 hoffn] := get_val_byte_bound (v := Varr a) hget.
+            have hptr0 : to_pointer (nth_value (k + O) av) = ok p0.
+            by rewrite -(addn0 k) in hptr; exact hptr.
+            have hdq := hdisj O ws len p0 (erefl _) hptr0.
+            have hdb := @disjoint_zrange_byte _ p0 (arr_size ws len) p n off hdq (conj hoff0 hoffn).
+            rewrite -hszs in hdb.
+            have hfd := fill_mem_disjoint hfillm Aligned hdb.
+            by rewrite hfd; exact: (hread off w hget).
+          exact: ih bss' (S k) mfill m'' vs' vs_tail hpos' hdisj' htl hvim' hrec'.
+        - move: hsrc; rewrite /vals_of_wseqs /val_of_wseq /= hfill /=. discriminate.
+      + (* aword *)
+        case hval: (val_of_wseq (eval_atype (aword ws)) bs) => [v|e].
+        - have [vs_tail [htl _]] :=
+            @vals_of_wseqs_word ws (map eval_atype ts) bs bss' v vs_src hval hsrc.
+          have [vs'' [hrec' _]] :=
+            @store_extern_rets_word _ ws ts k av bs bss' m m' vs v hval hrec.
+          have hpos' : forall i wi li, nth_aarr ts i = Some (aarr wi li) -> 0 <= arr_size wi li.
+            by move=> i wi li hty; exact: (hpos i wi li hty).
+          have hdisj' : forall i wi li pi, nth_aarr ts i = Some (aarr wi li) ->
+              to_pointer (nth_value (k + i) av) = ok pi ->
+              memory_model.disjoint_zrange pi (arr_size wi li) p n.
+            by move=> i wi li pi hty hp; exact: (hdisj i wi li pi hty hp).
+          exact: ih bss' k m m' vs'' vs_tail hpos' hdisj' htl hvim hrec'.
+        - change ((Let v := val_of_wseq (eval_atype (aword ws)) bs in
+                    Let vs := vals_of_wseqs (map eval_atype ts) bss' in
+                    ok (v :: vs)) = ok vs_src) in hsrc.
+          rewrite hval in hsrc. cbn in hsrc. discriminate hsrc.
+Qed.
+
+(* Main writeback relation. *)
+Lemma store_extern_rets_vals rets k av bss m m' vs vs_src :
+  (forall i w l, nth_aarr rets i = Some (aarr w l) ->
+     0 <= arr_size w l < wbase Uptr) ->
+  (forall i1 i2 p1 p2 w1 l1 w2 l2,
+     (i1 < i2)%nat ->
+     to_pointer (nth_value (k + i1) av) = ok p1 ->
+     to_pointer (nth_value (k + i2) av) = ok p2 ->
+     nth_aarr rets i1 = Some (aarr w1 l1) ->
+     nth_aarr rets i2 = Some (aarr w2 l2) ->
+     memory_model.disjoint_zrange p1 (arr_size w1 l1) p2 (arr_size w2 l2)) ->
+  vals_of_wseqs (map eval_atype rets) bss = ok vs_src ->
+  store_extern_rets rets k av bss m = ok (m', vs) ->
+  Forall3 (value_eq_or_in_mem m') (map (extern_param_of_ty pmap) rets) vs_src vs.
+Proof.
+  move=> hbound hdisj hsrc hrec.
+  move: hbound hdisj hsrc hrec.
+  elim: rets bss k m m' vs vs_src => [|t ts ih].
+  - move=> [|bs bss'] k m m' vs vs_src hbound hdisj hsrc hrec.
+    + move: hsrc => /= [<-]. move: hrec => /= [<- <-]. constructor.
+    + by discriminate hsrc.
+  - move=> [|bs bss'] k m m' vs vs_src hbound hdisj hsrc hrec.
+    + by discriminate hsrc.
+    + move: hbound hdisj hsrc hrec.
+      case: t => [| |ws len|ws] hbound hdisj hsrc hrec.
+      + by move: hsrc => /=.
+      + by move: hsrc => /=.
+      + (* aarr *)
+        case hfill: (WArray.fill (arr_size ws len) bs) => [arr|e].
+        - have [vs_tail [htl hvs]] :=
+            @vals_of_wseqs_arr ws len (map eval_atype ts) bs bss' arr vs_src hfill hsrc.
+          move: hrec => /=.
+          t_xrbindP=> p0 hptr mfill hfillm [m'' vs'] hrec' hfin.
+          inversion hfin; subst m' vs.
+          have hbound' : forall i w l, nth_aarr ts i = Some (aarr w l) ->
+              0 <= arr_size w l < wbase Uptr.
+            by move=> i w l hty; exact: (hbound (S i) w l hty).
+          have hdisj' : forall i1 i2 p1 p2 w1 l1 w2 l2,
+              (i1 < i2)%nat ->
+              to_pointer (nth_value (S k + i1) av) = ok p1 ->
+              to_pointer (nth_value (S k + i2) av) = ok p2 ->
+              nth_aarr ts i1 = Some (aarr w1 l1) ->
+              nth_aarr ts i2 = Some (aarr w2 l2) ->
+              memory_model.disjoint_zrange p1 (arr_size w1 l1) p2 (arr_size w2 l2).
+            move=> i1 i2 p1 p2 w1 l1 w2 l2 hlt hp1 hp2 ht1 ht2.
+            have hp1' : to_pointer (nth_value (k + S i1) av) = ok p1 by rewrite -addSnnS; exact hp1.
+            have hp2' : to_pointer (nth_value (k + S i2) av) = ok p2 by rewrite -addSnnS; exact hp2.
+            have hlt' : (S i1 < S i2)%nat by rewrite (ltnS i1.+1 i2); exact: hlt.
+            exact: (hdisj (S i1) (S i2) p1 p2 w1 l1 w2 l2 hlt' hp1' hp2' ht1 ht2).
+          have hrel' := ih bss' (S k) mfill m'' vs' vs_tail hbound' hdisj' htl hrec'.
+          have [hb0 hbn] := hbound O ws len (erefl _).
+          have hpos_p : forall i wi li, nth_aarr ts i = Some (aarr wi li) -> 0 <= arr_size wi li.
+            by move=> i wi li hty; exact: (hbound (S i) wi li hty).1.
+          have hv0 := @value_in_mem_fill m mfill (arr_size ws len) arr p0 bs hb0 hbn hfill hfillm.
+          have hdisj_p : forall i wi li pi, nth_aarr ts i = Some (aarr wi li) ->
+              to_pointer (nth_value (S k + i) av) = ok pi ->
+              memory_model.disjoint_zrange pi (arr_size wi li) p0 (arr_size ws len).
+            move=> i wi li pi hty hp.
+            have hptr0 : to_pointer (nth_value (k + O) av) = ok p0.
+            by rewrite -(addn0 k) in hptr; exact hptr.
+            have hp' : to_pointer (nth_value (k + S i) av) = ok pi by rewrite -addSnnS; exact hp.
+            have h0lt : (O < S i)%nat by rewrite (lt0n (S i)).
+            have hbase := hdisj O (S i) p0 pi ws len wi li h0lt hptr0 hp' (erefl _) hty.
+            exact: disjoint_zrange_sym hbase.
+          rewrite hvs. constructor=> //. rewrite /extern_param_of_ty /value_eq_or_in_mem /=.
+          exact: (@value_in_mem_store_rets ts (S k) av bss' mfill m'' vs' vs_tail
+                    p0 (arr_size ws len) arr hpos_p hdisj_p htl hv0 hrec').
+        - move: hsrc; rewrite /vals_of_wseqs /val_of_wseq /= hfill /=. discriminate.
+      + (* aword *)
+        case hval: (val_of_wseq (eval_atype (aword ws)) bs) => [v|e].
+        - have [vs_tail [htl hvs_src]] :=
+            @vals_of_wseqs_word ws (map eval_atype ts) bs bss' v vs_src hval hsrc.
+          have [vs'' [hrec' hvs]] :=
+            @store_extern_rets_word _ ws ts k av bs bss' m m' vs v hval hrec.
+          have hbound' : forall i w l, nth_aarr ts i = Some (aarr w l) ->
+              0 <= arr_size w l < wbase Uptr.
+            by move=> i w l hty; exact: (hbound i w l hty).
+          have hdisj' : forall i1 i2 p1 p2 w1 l1 w2 l2,
+              (i1 < i2)%nat ->
+              to_pointer (nth_value (k + i1) av) = ok p1 ->
+              to_pointer (nth_value (k + i2) av) = ok p2 ->
+              nth_aarr ts i1 = Some (aarr w1 l1) ->
+              nth_aarr ts i2 = Some (aarr w2 l2) ->
+              memory_model.disjoint_zrange p1 (arr_size w1 l1) p2 (arr_size w2 l2).
+            by move=> i1 i2 p1 p2 w1 l1 w2 l2 hlt hp1 hp2 ht1 ht2;
+               exact: (hdisj i1 i2 p1 p2 w1 l1 w2 l2 hlt hp1 hp2 ht1 ht2).
+          have hrel' := ih bss' k m m' vs'' vs_tail hbound' hdisj' htl hrec'.
+          rewrite hvs_src hvs. constructor=> //.
+        - change ((Let v := val_of_wseq (eval_atype (aword ws)) bs in
+                    Let vs := vals_of_wseqs (map eval_atype ts) bss' in
+                    ok (v :: vs)) = ok vs_src) in hsrc.
+          rewrite hval in hsrc. cbn in hsrc. discriminate hsrc.
+Qed.
+
 (* La firma stack de los argumentos de una externa solo tiene palabras. *)
 Lemma all_is_cword_extern_args args :
   all extern_type args ->
@@ -4059,6 +4215,254 @@ Proof using Addr Align P Slots Writable asm_op ep glob_size global_data
   exact: alloc_extern_args_aux hvs hargs hsem2.
 Qed.
 
+Lemma value_eq_or_in_mem_param_w m b ty (v v' : value) :
+  value_eq_or_in_mem m (extern_param_of_ty_w pmap b ty) v v'
+  = value_eq_or_in_mem m (extern_param_of_ty pmap ty) v v'.
+Proof. by case: ty. Qed.
+
+(* [alloc_extern_args] threads the region map and marks output arguments
+   writable.  We recover the target expressions, the value relation, the
+   sub-region/address link and the variable-zone facts needed by the writeback. *)
+Lemma test_word (ws : wsize) ts k av bs bss m m' vs v :
+  val_of_wseq (eval_atype (aword ws)) bs = ok v ->
+  store_extern_rets ts k av bss m = ok (m', vs) ->
+  store_extern_rets (aword ws :: ts) k av (bs :: bss) m = ok (m', v :: vs).
+Proof.
+  move=> hv hrec.
+  change ((Let v0 := val_of_wseq (eval_atype (aword ws)) bs in
+            Let: (m'', vs'') := store_extern_rets ts k av bss m in
+            ok (m'', v0 :: vs'')) = ok (m', v :: vs)).
+  rewrite hv /= hrec.
+  reflexivity.
+Qed.
+
+Lemma vals_of_wseqs_aword_error (ws : wsize) ts bs bss e :
+  val_of_wseq (eval_atype (aword ws)) bs = Error e ->
+  vals_of_wseqs [seq eval_atype t | t <- aword ws :: ts] (bs :: bss) = Error e.
+Proof.
+  move=> h.
+  rewrite /vals_of_wseqs.
+  cbn [map].
+  by rewrite h.
+Qed.
+
+Lemma store_extern_rets_total rets k av bss m vs_src :
+  vals_of_wseqs [seq eval_atype t | t <- rets] bss = ok vs_src ->
+  (forall i w l, nth_aarr rets i = Some (aarr w l) ->
+     exists p, to_pointer (nth_value (k + i) av) = ok p) ->
+  (forall i w l (p : pointer), nth_aarr rets i = Some (aarr w l) ->
+     to_pointer (nth_value (k + i) av) = ok p ->
+     forall z, 0 <= z < arr_size w l ->
+       validw m Aligned ((p + wrepr Uptr z)%R) U8) ->
+  exists m' vs, store_extern_rets rets k av bss m = ok (m', vs).
+Proof.
+  move: bss k av m vs_src.
+  elim: rets => [|t ts ih].
+  - move=> bss k av m vs_src.
+    case: bss => [|bs bss'].
+    + move=> /= h; inversion h; subst; by exists m, [::].
+    + by move=> h; discriminate h.
+  - move=> bss k av m vs_src.
+    case: bss => [|bs bss']; first by move=> h; discriminate h.
+    move=> /=. case: t => [| |ws len|ws] /=.
+    + by move=> h; discriminate h.
+    + by move=> h; discriminate h.
+    + (* aarr *)
+      move=> hsrc hptr hvalid.
+      move: hsrc; rewrite /vals_of_wseqs /=.
+      t_xrbindP=> a arr hfill hval vs_tail hsrc' hvs.
+      subst a. subst vs_src.
+      have [p hp] := hptr O ws len erefl.
+      have hvp : forall z, 0 <= z < arr_size ws len ->
+          validw m Aligned ((p + wrepr Uptr z)%R) U8.
+        by move=> z hz; exact: (hvalid O ws len p erefl hp z hz).
+      have [mfill hfillm] := wseq.fill_fill_mem hvp hfill.
+      have hptr' : forall i w l, nth_aarr ts i = Some (aarr w l) ->
+          exists p, to_pointer (nth_value (S k + i) av) = ok p.
+        move=> i w l hty.
+        have [p' hp'] := hptr (S i) w l hty.
+        by exists p'; rewrite addSnnS.
+      have hvalid' : forall i w l (p0 : pointer), nth_aarr ts i = Some (aarr w l) ->
+          to_pointer (nth_value (S k + i) av) = ok p0 ->
+          forall z, 0 <= z < arr_size w l ->
+            validw mfill Aligned ((p0 + wrepr Uptr z)%R) U8.
+        move=> i w l p0 hty hp0 z hz.
+        rewrite -(fill_mem_validw_eq hfillm).
+        apply: (hvalid (S i) w l p0 hty _ z hz).
+        by rewrite -addSnnS.
+      have [m' [vs' hrec]] := ih bss' (S k) av mfill vs_tail hsrc' hptr' hvalid'.
+      have hp0 : to_pointer (nth_value k av) = ok p
+        by rewrite -(addn0 k); exact hp.
+      have hgoal : store_extern_rets (aarr ws len :: ts) k av (bs :: bss') m
+                   = ok (m', Vword p :: vs').
+      { change ((Let p0 := to_pointer (nth_value k av) in
+                 Let m1 := fill_mem m p0 bs in
+                 Let: (m'', vs'') := store_extern_rets ts (S k) av bss' m1 in
+                 ok (m'', Vword p0 :: vs'')) = ok (m', Vword p :: vs')).
+        by rewrite hp0 /= hfillm /= hrec. }
+      by exists m', (Vword p :: vs').
+    + (* aword *)
+      move=> hsrc hptr hvalid.
+      case hval: (val_of_wseq (eval_atype (aword ws)) bs) => [v|e].
+      { have [vs_tail [hsrc' hvs]] :=
+          @vals_of_wseqs_word ws (map eval_atype ts) bs bss' v vs_src hval hsrc.
+        have hptr' : forall i w l, nth_aarr ts i = Some (aarr w l) ->
+            exists p, to_pointer (nth_value (k + i) av) = ok p.
+          by move=> i w l hty; exact: (hptr i w l hty).
+        have hvalid' : forall i w l (p : pointer), nth_aarr ts i = Some (aarr w l) ->
+            to_pointer (nth_value (k + i) av) = ok p ->
+            forall z, 0 <= z < arr_size w l ->
+              validw m Aligned ((p + wrepr Uptr z)%R) U8.
+          by move=> i w l p hty hp z hz; exact: (hvalid i w l p hty hp z hz).
+        have [m' [vs' hrec]] := ih bss' k av m vs_tail hsrc' hptr' hvalid'.
+        have hvseq : vs_src = v :: vs_tail by [].
+        subst vs_src.
+        have hgoal := test_word (ws:=ws) (ts:=ts) (k:=k) (av:=av) (bs:=bs) (bss:=bss') (m:=m) (m':=m') (vs:=vs') (v:=v) hval hrec.
+        by exists m', (v :: vs'). }
+      { have herr := @vals_of_wseqs_aword_error ws ts bs bss' e hval.
+        change (vals_of_wseqs [seq eval_atype t | t <- aword ws :: ts]
+                              (bs :: bss') = ok vs_src) in hsrc.
+        by rewrite herr in hsrc; discriminate hsrc. }
+Qed.
+
+Lemma exec_externfun_u_s m1 m2 name args rets vs1 vs2
+    (a : sem_tuple (sc_in_s (ExternFun name args rets))) :
+  extern_supported_all args rets ->
+  sem_syscall_cast (ExternFun name args rets) vs2 = ok a ->
+  (forall bss,
+     encode_vals (map eval_atype (extern_inputs rets args))
+                 (extern_input_values rets vs1) = ok bss ->
+     deref_vals m2 (extern_inputs rets args)
+                 (extern_input_values rets (list_ltuple a)) = ok bss) ->
+  (forall bss vs_src,
+     vals_of_wseqs [seq eval_atype t | t <- rets] bss = ok vs_src ->
+     exists m2' vs_stack,
+       store_extern_rets rets 0 (list_ltuple a) bss m2 = ok (m2', vs_stack)) ->
+  (forall i w l, nth_aarr rets i = Some (aarr w l) ->
+     0 <= arr_size w l < wbase Uptr) ->
+  (forall i1 i2 p1 p2 w1 l1 w2 l2,
+     (i1 < i2)%nat ->
+     to_pointer (nth_value i1 (list_ltuple a)) = ok p1 ->
+     to_pointer (nth_value i2 (list_ltuple a)) = ok p2 ->
+     nth_aarr rets i1 = Some (aarr w1 l1) ->
+     nth_aarr rets i2 = Some (aarr w2 l2) ->
+     memory_model.disjoint_zrange p1 (arr_size w1 l1) p2 (arr_size w2 l2)) ->
+  lxeutt
+    (fun (r1 r2 : mem * values) =>
+       exists args_bss rets_bss vs_src m2' vs_stack,
+         encode_vals (map eval_atype (extern_inputs rets args))
+                     (extern_input_values rets vs1) = ok args_bss /\
+         vals_of_wseqs [seq eval_atype t | t <- rets] rets_bss = ok vs_src /\
+         store_extern_rets rets 0 (list_ltuple a) rets_bss m2 = ok (m2', vs_stack) /\
+         r1 = (m1, vs_src) /\
+         r2 = (m2', vs_stack) /\
+         Forall3 (value_eq_or_in_mem m2')
+           (map (extern_param_of_ty pmap) rets) vs_src vs_stack)
+    (exec_syscall_u m1 (ExternFun name args rets) vs1)
+    (exec_syscall_s m2 (ExternFun name args rets) vs2).
+Proof.
+  move=> hsup hcast hderef hstore_ok hbound hdisj.
+  rewrite /exec_syscall_u /exec_externfun_u /exec_syscall_s /=.
+  rewrite /iassert hsup /= !bind_ret_l /=.
+  case henc: (encode_vals (map eval_atype (extern_inputs rets args))
+                          (extern_input_values rets vs1)) => [bss|e] /=.
+  { case hcast0: (sem_syscall_cast (ExternFun name args rets) vs2) => [a0|e0] /=.
+    { have hcast2 : a = a0 by congruence.
+      subst a0. rewrite /= !bind_ret_l /=.
+      rewrite /sem_syscall_s_deref /exec_extern_s_deref /=.
+      rewrite (hderef bss henc) /= !bind_ret_l /=.
+      rewrite /sem_syscall /exec_externfun_s_core /iassert hsup /= !bind_ret_l /=.
+      rewrite !bind_bind.
+      apply: (xrutt_bind (RR := eq)).
+      { apply: xrutt_trigger; first exact: RPre_eq_refl.
+        by move=> t1 t2 heq; apply: RPost_eqI heq. }
+      move=> rets_bss r2 heq; subst r2.
+      rewrite /exec_externfun_s_store /=.
+      case hsrc: (vals_of_wseqs [seq eval_atype t | t <- rets] rets_bss) => [vs_src|e1] /=.
+      { rewrite bind_ret_l.
+        case hstore: (store_extern_rets rets 0 (list_ltuple a) rets_bss m2) => [[m2' vs]|e2] /=.
+        { case hvt: (vals_to_tuple (sc_out_s (ExternFun name args rets)) vs) => [t|e3] /=.
+          { have hlt : list_ltuple t = vs.
+              exact: exec_externfun_s_store_ltuple hstore hvt.
+            rewrite bind_ret_l hlt.
+            apply: xrutt_Ret.
+            exists bss, rets_bss, vs_src, m2', vs.
+            split.
+            { by []. }
+            { split; first exact hsrc.
+              split; first exact hstore.
+              split; first by [].
+              split; first by [].
+              exact: (@store_extern_rets_vals rets 0 (list_ltuple a) rets_bss m2 m2' vs vs_src hbound hdisj hsrc hstore). } }
+          { have [hdef hty] := store_extern_rets_types hstore.
+            have hty' : [seq type_of_val v | v <- vs] =
+                        sc_out_s (ExternFun name args rets)
+              by rewrite sc_out_s_extern; exact: hty.
+            have [t' [hvt' _]] :=
+              @list_ltuple_vals_to_tuple (sc_out_s (ExternFun name args rets)) vs hdef hty'.
+            rewrite hvt' in hvt. discriminate hvt. } }
+        { have [m2'' [vs'' hok]] := hstore_ok rets_bss vs_src hsrc.
+          rewrite hok in hstore. discriminate hstore. } }
+      { by rewrite bind_throw; apply: lxrutt_throw_l. } }
+    { rewrite hcast in hcast0. discriminate hcast0. } }
+  { by rewrite !bind_throw; apply: lxrutt_throw_l. }
+Qed.
+
+Lemma alloc_extern_argsP_out (table : table) (rmap : region_map) (vme : Vm.t) (m0_ : mem) (s1 s2 : estate)
+    (rets : seq atype) (i : nat) (args : seq atype) (es : pexprs)
+    (rmap2 : region_map) (srs : seq (option (bool * sub_region) * pexpr)) (vs : values) :
+  valid_state pmap glob_size rsp rip Slots Addr Writable Align P table rmap vme m0_ s1 s2 ->
+  alloc_extern_args pmap rmap rets i args es = ok (rmap2, srs) ->
+  sem_pexprs true gd s1 es = ok vs ->
+  exists vs',
+    sem_pexprs true [::] s2 (map snd srs) = ok vs' /\
+    Forall3 (value_eq_or_in_mem (emem s2)) (map (extern_param_of_ty pmap) args) vs vs' /\
+    Forall3 (fun bsr varg1 varg2 => forall b sr, bsr = Some (b, sr) ->
+        wf_sub_region Slots Writable Align vme sr (type_of_val varg1) /\
+        forall addr, sub_region_addr Addr vme sr = ok addr -> varg2 = Vword addr)
+      (map fst srs) vs vs' /\
+    List.Forall (fun bsr => forall b sr, bsr = Some (b, sr) -> wf_vars_zone table.(vars) sr.(sr_zone)) (map fst srs).
+Proof using Addr Align P Slots Writable asm_op ep glob_size global_data hwf_pmap pmap rip rsp sip spp wsw.
+  move=> hvs. move: i rmap rmap2 srs vs hvs.
+  elim: args es => [|ty tys ih] [|e es'] i rmap rmap2 srs vs hvs //=.
+  - move=> halloc hsem.
+    simpl in halloc. simpl in hsem.
+    inversion halloc; subst rmap2 srs.
+    inversion hsem; subst vs.
+    exists [::]. split.
+    + by [].
+    + split; first by constructor.
+      split; first by constructor.
+      by constructor.
+  - move=> halloc hsem.
+    move: halloc. rewrite /alloc_extern_args /alloc_extern_arg_info /=.
+    move=> halloc.
+    move: halloc. apply: rbindP => -[rmap1 [bsr e']] harg halloc2.
+    move: halloc2. apply: rbindP => -[rmap2' srs'] hrec hfin.
+    move: hfin => /ok_inj hfin. inversion hfin. subst. clear hfin.
+    move: hsem. rewrite /=. t_xrbindP=> v1 hv1 vs1 hvs1 <-.
+    have [v2 [hv2 heqinmem]] := alloc_call_arg_aux_uincl hwf_pmap hvs harg hv1.
+    rewrite value_eq_or_in_mem_param_w in heqinmem.
+    have [haddr1 _] := alloc_call_arg_aux_sub_region hwf_pmap hvs harg hv1 hv2.
+    have hvarsz0 := hvs.(vs_wf_region).(wfr_vars_zone).
+    have hwfsr0 := hvs.(vs_wf_region).(wfr_wf).
+    have hwfst0 := hvs.(vs_wf_region).(wfr_status).
+    have hvarss0 := hvs.(vs_wf_region).(wfr_vars_status).
+    have [hwf1 hwfst1] := alloc_call_arg_aux_wfr_STATUS hwfsr0 hwfsr0 hwfst0 harg.
+    have hvarss1 := wfr_VARS_STATUS_alloc_call_arg_aux harg hvarsz0 hvarsz0 hvarss0.
+    have [hincl1 _ _] := alloc_call_arg_aux_incl (fun r h => h) harg.
+    have hvs' := valid_state_incl hincl1 hwfst1 hvarss1 hvs.
+    have hvarsz1 : forall b sr, bsr = Some (b, sr) -> wf_vars_zone table.(vars) sr.(sr_zone).
+      exact: (alloc_call_arg_aux_wfr_VARS_ZONE_sub_region harg hvarsz0).
+    have [vs2 [hvsem2 [heqinmems [haddr2 hvarsz2]]]] := ih es' (S i) rmap1 rmap2 srs' vs1 hvs' hrec hvs1.
+    exists (v2 :: vs2).
+    rewrite /= hv2 /= hvsem2 /=.
+    split; first by [].
+    split; first by constructor.
+    split; first by constructor.
+    by constructor.
+Qed.
+
 (* The [ExternFun] branch allocates writable output arguments and links
    array results to the destination subregions.  This is the single remaining
    stack-allocation obligation.  An array result is written back into the
@@ -4089,7 +4493,26 @@ Lemma alloc_syscall_externP ii rmap rs es rmap2 c table vme name args rets :
     (st_sa_pre table rmap vme)
     [:: MkI ii (Csyscall rs (ExternFun name args rets) es)] c
     (st_sa_pre (remove_binding_lvals table rs) rmap2 vme).
-Proof. admit. Admitted.
+Proof.
+  case Esup: (assert (extern_supported_all args rets)
+          (E.stk_ierror_no_var "extern: unsupported signature")) => [u|e] /=; last by [].
+  have hsup : extern_supported_all args rets by apply: assertP Esup.
+  case Ecompat: (assert (extern_outputs_compat args rets)
+          (E.stk_ierror_no_var "extern: output argument type mismatch")) => [u0|e] /=; last by [].
+  have hcompat : extern_outputs_compat args rets by apply: assertP Ecompat.
+  t_xrbindP=> -[rmap0 srs] hargs.
+  case Edisj: (assert (check_all_disj [::] [::] srs)
+          (E.stk_ierror_no_var "extern: some writable reg ptr are not disjoint")) => [u1|e] /=; last by [].
+  have hdisj : check_all_disj [::] [::] srs by apply: assertP Edisj.
+  case hres: (alloc_extern_res pmap srs rmap0 rets 0 rs) => [[rmap1 rs0]|e] /=; last by [].
+  move=> H; inversion H; subst rmap2 c.
+  move=> s1 s2 [hvs hstable hext hvalw hvalw'].
+  rewrite /isem_cmd_ /= /sem_syscall !bind_ret_r.
+  apply: lxrutt_bind_iresult => vs1 hsem1.
+  have [vs2 [hsem2 [heqinmem [haddr hvarsz]]]] := alloc_extern_argsP_out hvs hargs hsem1.
+  rewrite P'_globs hsem2 /= !bind_ret_l.
+  admit.
+Admitted.
 
 Lemma alloc_syscallP ii rmap rs o es rmap2 c table vme :
   alloc_syscall saparams pmap ii rmap rs o es = ok (rmap2, c) ->

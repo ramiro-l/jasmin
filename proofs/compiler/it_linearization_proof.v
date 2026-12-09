@@ -3301,11 +3301,11 @@ End ILSTEPS_END.
     by rewrite (write_validw_eq hw1).
   Qed.
 
-  Lemma store_extern_rets_match_mem args rets idx av bss mem0 mem1 mem2 vals :
+  Lemma store_extern_rets_match_mem rets idx av bss mem0 mem1 mem2 vals :
     match_mem_gen (top_stack m0) mem0 mem1 ->
-    store_extern_rets args rets idx av bss mem0 = ok (mem2, vals) ->
+    store_extern_rets rets idx av bss mem0 = ok (mem2, vals) ->
     exists2 mem2',
-      store_extern_rets args rets idx av bss mem1 = ok (mem2', vals)
+      store_extern_rets rets idx av bss mem1 = ok (mem2', vals)
       & match_mem_gen (top_stack m0) mem2 mem2'.
   Proof.
     move: bss idx mem0 mem1 mem2 vals.
@@ -3322,8 +3322,10 @@ End ILSTEPS_END.
         case: t => [| |ws len|ws] /=.
         * by move=> h; discriminate h.
         * by move=> h; discriminate h.
-        * t_xrbindP=> ptr hptr mem_fill hfill [mem2' vals2] hrec hfinal.
-          inversion hfinal; subst.
+        * move=> h.
+          destruct (@store_extern_rets_arr _ ws len ts idx av bs bss' mem0 mem2 vals h)
+            as [ptr [mem_fill [vals2 [hptr [hfill [hrec hvs]]]]]].
+          subst vals.
           have [mem_fill' hfill' mm_fill] := match_mem_gen_fill_mem mm hfill.
           have [mem2'' hrec' mm'] :=
             ih bss' (S idx) mem_fill mem_fill' mem2 vals2 mm_fill hrec.
@@ -3361,10 +3363,10 @@ End ILSTEPS_END.
       - exact: mm'.
   Qed.
 
-  Lemma store_extern_rets_mem_unchanged args rets idx av bss
+  Lemma store_extern_rets_mem_unchanged rets idx av bss
       mem1 mem1' mem2 mem2' vals1 vals2 :
-    store_extern_rets args rets idx av bss mem1 = ok (mem1', vals1) ->
-    store_extern_rets args rets idx av bss mem2 = ok (mem2', vals2) ->
+    store_extern_rets rets idx av bss mem1 = ok (mem1', vals1) ->
+    store_extern_rets rets idx av bss mem2 = ok (mem2', vals2) ->
     forall p, ~~ validw mem1 Aligned p U8 ->
       read mem2 Aligned p U8 = read mem2' Aligned p U8.
   Proof.
