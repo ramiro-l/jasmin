@@ -12,7 +12,7 @@ Require Export stack_alloc stack_alloc_proof_1.
 From Coq Require Import Utf8 Lia.
 Require Import PeanoNat.
 From ITree Require ITree.
-Require xrutt xrutt_facts rutt_extras axiom_extras.
+Require xrutt xrutt_facts rutt_extras.
 
 Set SsrOldRewriteGoalsOrder.  (* change Set to Unset when porting the file, then remove the line when requiring MathComp >= 2.6 *)
 
