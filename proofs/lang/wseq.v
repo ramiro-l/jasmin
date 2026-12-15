@@ -185,6 +185,44 @@ Proof.
          [exact: val_of_wseq_truncate hv | exact: ih _ _ hvs].
 Qed.
 
+(* Descomposición de [vals_of_wseqs] con una palabra a la cabeza. *)
+Lemma vals_of_wseqs_word ws ts bs bss' v vs_src :
+  val_of_wseq (cword ws) bs = ok v ->
+  vals_of_wseqs (cword ws :: ts) (bs :: bss') = ok vs_src ->
+  exists vs_tail, vals_of_wseqs ts bss' = ok vs_tail /\ vs_src = v :: vs_tail.
+Proof.
+  move=> hv hsrc.
+  move: hsrc; rewrite /vals_of_wseqs hv /=.
+  t_xrbindP=> vs_tail htl hfinal.
+  exists vs_tail; split; [exact: htl | by inversion hfinal].
+Qed.
+
+
+(* Descomposición de [vals_of_wseqs] con un arreglo a la cabeza. *)
+Lemma vals_of_wseqs_arr ws len ts bs bss' a vs_src :
+  WArray.fill (arr_size ws len) bs = ok a ->
+  vals_of_wseqs (carr (arr_size ws len) :: ts) (bs :: bss') = ok vs_src ->
+  exists vs_tail, vals_of_wseqs ts bss' = ok vs_tail /\ vs_src = Varr a :: vs_tail.
+Proof.
+  move=> hwf hsrc.
+  move: hsrc; rewrite /vals_of_wseqs /val_of_wseq hwf /=.
+  t_xrbindP=> vs_tail htl hfinal.
+  exists vs_tail; split; [exact: htl | by inversion hfinal].
+Qed.
+
+
+(* Si una palabra no se decodifica, falla toda la lista. *)
+Lemma vals_of_wseqs_aword_error (ws : wsize) ts bs bss e :
+val_of_wseq (eval_atype (aword ws)) bs = Error e ->
+vals_of_wseqs [seq eval_atype t | t <- aword ws :: ts] (bs :: bss) = Error e.
+Proof.
+move=> h.
+rewrite /vals_of_wseqs.
+cbn [map].
+by rewrite h.
+Qed.
+
+
 Lemma mapM_get_uincl {len1 len2} (a1 : WArray.array len1)
   (a2 : WArray.array len2) l :
   WArray.uincl a1 a2 ->
@@ -289,6 +327,78 @@ Section READ_WRITE.
     rdflt m (fill_mem m p bs).
 
 End READ_WRITE.
+
+(* Tamaño en bytes de un tipo. *)
+Definition csize_of (ty : ctype) :=
+  match ty with
+  | cword sz => wsize_size sz
+  | carr n => n
+  | cbool | cint => 1%Z
+  end.
+
+Section VAL_IN_MEM.
+
+(* Lectura uniforme de bytes en palabras y arreglos. *)
+Definition get_val_byte v off :=
+  match v with
+  | Vword ws w =>
+    if ((0 <=? off) && (off <? wsize_size ws)) then ok (LE.wread8 w off)
+    else Error ErrOob
+  | Varr _ a => read a Aligned off U8
+  |_ => type_error
+  end.
+
+
+Lemma get_val_byte_bound v off w :
+  get_val_byte v off = ok w -> 0 <= off /\ off < csize_of (type_of_val v).
+Proof.
+  case: v => //.
+  + move=> len a /=.
+    by rewrite -get_read8 => /WArray.get_valid8 /WArray.in_boundP.
+  move=> ws w' /=.
+  by case: ifP => //; rewrite !zify.
+Qed.
+
+
+Context {pd : PointerData}.
+
+(* El valor [v'] es un puntero a una región de memoria cuyos bytes coinciden
+   con los de [v]. *)
+Definition value_in_mem m v v' :=
+  exists p, v' = Vword p /\
+    forall off w, get_val_byte v off = ok w -> read m Aligned (p + wrepr _ off)%R U8 = ok w.
+
+
+(* Llenar la memoria con los bytes de un arreglo deja ese arreglo en memoria. *)
+Lemma value_in_mem_fill m m' n (a : WArray.array n) p bs :
+0 <= n -> n < wbase Uptr ->
+WArray.fill n bs = ok a ->
+fill_mem m p bs = ok m' ->
+value_in_mem m' (Varr a) (Vword p).
+Proof.
+move=> hn0 hnb hfill hfm.
+exists p; split=> //.
+move=> off w hget.
+have [hoff0 hoffn] := get_val_byte_bound (v := Varr a) hget.
+have hoffn' : off < n by exact hoffn.
+have hoffw : off < wbase Uptr by clear -hoffn' hnb; lia.
+have hsz : Z.of_nat (size bs) = n.
+  rewrite -(WArray.fill_size hfill).
+  exact: (Z2Nat.id n hn0).
+move: hget; rewrite /get_val_byte /= (WArray.fill_get8 hfill).
+move=> hread.
+have hcond : ((0 <=? off) && (off <? n)) = true.
+  by apply/andP; split; [apply/Z.leb_le | apply/Z.ltb_lt]; clear -hoff0 hoffn'; lia.
+move: hread; rewrite hcond => -[<-].
+have hbnd : Z.of_nat (size bs) <= wbase Uptr by rewrite hsz; clear -hnb; lia.
+rewrite (fill_mem_read8_no_overflow hbnd hfm (conj hoff0 hoffw)).
+have hcond2 : ((0 <=? off) && (off <? Z.of_nat (size bs))) = true.
+  by apply/andP; split; [apply/Z.leb_le | apply/Z.ltb_lt]; clear -hoff0 hoffn' hsz; lia.
+by rewrite hcond2.
+Qed.
+
+
+End VAL_IN_MEM.
 
 Section PD.
 

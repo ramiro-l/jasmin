@@ -1,14 +1,16 @@
-(* Syscall syntax and signatures.
+(* Sintaxis, eventos y firmas de las syscalls.
 
-   A syscall is either [RandomBytes] or an external function [ExternFun].
-   The oracle events are [Rnd] (random bytes) and [Ext] (external-call
-   bytes).  Both events carry bytes; the source/stack semantics are
-   responsible for turning those bytes into values or memory writes.
+   Una syscall es [RandomBytes] o una función externa [ExternFun].  Los eventos
+   del oráculo son [Rnd] (bytes aleatorios) y [Ext] (bytes de una llamada
+   externa).  Ambos eventos transportan bytes: las semánticas fuente y stack
+   son las responsables de convertirlos en valores o escrituras en memoria.
 
-   External calls may take and return words and arrays.  Arrays are passed
-   positionally: the first [extern_num_outs] arguments (the array results)
-   are also output destinations, and result k is written back through
-   argument k. *)
+   Las funciones externas reciben y devuelven palabras y arreglos.  Los
+   arreglos siguen la convención posicional: los primeros [extern_num_outs]
+   argumentos (los resultados arreglo) son también destinos de salida, y el
+   resultado k se escribe a través del argumento k.
+
+   Este archivo contiene solo definiciones; los lemas están en [syscall_sem]. *)
 From elpi.apps Require Import derive.std.
 From HB Require Import structures.
 From mathcomp Require Import ssreflect ssrfun ssrbool seq eqtype ssralg.
@@ -21,8 +23,11 @@ Require Import
   values
   utils.
 
+(* -------------------------------------------------------------------------- *)
+(* Sintaxis y eventos                                                         *)
+
 #[only(eqbOK)] derive
-Variant syscall_t : Type := 
+Variant syscall_t : Type :=
   | RandomBytes of wsize & Z
   | ExternFun of string & seq atype & seq atype.
 
@@ -39,13 +44,14 @@ Variant ExtEvent : Type -> Type :=
 Notation with_ExtEvent E := (ExtEvent -< E).
 
 (* -------------------------------------------------------------------------- *)
-(* For typing                                                                 *)
+(* Tipado                                                                     *)
 
 Record syscall_sig_t := {
   scs_tin  : seq atype;
   scs_tout : seq atype
 }.
 
+(* Respuesta cruda del oráculo para cada syscall. *)
 Definition syscall_ans (o : syscall_t) : Type :=
   match o with
   | RandomBytes _ _ => seq u8
@@ -53,36 +59,55 @@ Definition syscall_ans (o : syscall_t) : Type :=
   end.
 
 (* -------------------------------------------------------------------------- *)
-(* Utilities:                                                                 *)
+(* Auxiliares                                                                 *)
 
-(* [atype_noarr t] is true when [t] is not an array. *)
+(* [atype_noarr t] vale si [t] no es un arreglo. *)
 Definition atype_noarr (t : atype) : bool :=
   if t is aarr _ _ then false else true.
 
-(* Stack view of an atype: arrays become their pointer representation. *)
+(* Vista stack de un atype: los arreglos pasan a ser punteros. *)
 Definition atype_to_reg {pd : PointerData} (t : atype) :=
   if atype_noarr t then t else aword Uptr.
 
 (* -------------------------------------------------------------------------- *)
-(* External-call signatures                                                   *)
+(* Firmas de funciones externas                                               *)
 
-(* Externals only speak about words and arrays. *)
+(* Las externas solo hablan de palabras y arreglos. *)
 Definition extern_type (t : atype) : bool :=
   is_aarr t || is_aword t.
 
-(* General external signature: words and arrays for arguments and results. *)
+(* Firma externa soportada: palabras y arreglos en argumentos y resultados. *)
 Definition extern_supported_all (args rets : seq atype) : bool :=
   all extern_type args && all extern_type rets.
 
-(* Positional convention (same as exported calls): the first arguments are
-   also the outputs.  The number of outputs is the number of array results. *)
+(* Convención posicional (la misma que en las llamadas exportadas).
+
+   Los resultados arreglo de una externa no son valores nuevos: se escriben
+   sobre los primeros argumentos.  Si [rets] tiene n resultados arreglo, los
+   primeros n argumentos son las salidas, y el k-ésimo resultado arreglo se
+   escribe a través del argumento k.
+
+   Ejemplo:
+     args = [:: aarr U8 4; aarr U8 8; aword U32]
+     rets = [:: aarr U8 4; aword U32; aarr U8 8]
+   - [extern_num_outs rets] = 2: los argumentos 0 y 1 son salidas;
+   - el resultado 0 va al argumento 0 y el resultado 2 al argumento 1
+     ([extern_rets_cc 0 rets] = [:: Some 0; None; Some 1]);
+   - al oráculo solo se le envía el argumento 2: las salidas se excluyen
+     porque su contenido inicial puede no estar inicializado. *)
+
+(* Salidas *)
+
+(* Cantidad de salidas: un argumento por cada resultado arreglo. *)
 Definition extern_num_outs (rets : seq atype) : nat :=
   count is_aarr rets.
 
+(* El argumento [i] es una salida. *)
 Definition extern_is_output (rets : seq atype) (i : nat) : bool :=
   Nat.ltb i (extern_num_outs rets).
 
-(* The k-th array result aliases argument k. *)
+(* Para cada resultado, el argumento por el que se escribe ([None] si no es
+   arreglo).  [k] es el índice del próximo argumento de salida. *)
 Fixpoint extern_rets_cc (k : nat) (rets : seq atype) : seq (option nat) :=
   match rets with
   | [::] => [::]
@@ -91,22 +116,14 @@ Fixpoint extern_rets_cc (k : nat) (rets : seq atype) : seq (option nat) :=
       else None :: extern_rets_cc k ts
   end.
 
-(* Arguments actually sent to the oracle: the first [extern_num_outs] are
-   output destinations and must be excluded (their initial contents may be
-   uninitialized).  Since the convention is positional, these are exactly the
-   first [extern_num_outs] arguments/values, so this is just a [drop]. *)
+(* Entradas del oráculo: los argumentos (tipos y valores) sin las salidas.
+   Como las salidas son los primeros, alcanza con un [drop]. *)
 Definition extern_inputs rets args := @drop atype (extern_num_outs rets) args.
 
 Definition extern_input_values rets vs := @drop value (extern_num_outs rets) vs.
 
-Lemma extern_input_values_uincl rets vs vs' :
-  values_uincl vs vs' ->
-  values_uincl (extern_input_values rets vs)
-               (extern_input_values rets vs').
-Proof. by move=> h; apply: Forall2_drop. Qed.
-
 (* -------------------------------------------------------------------------- *)
-(* Before stack alloc ie uprog                                                *)
+(* Antes de stack alloc, es decir uprog                                       *)
 
 Definition syscall_sig_u (o : syscall_t) : syscall_sig_t :=
   match o with
@@ -119,7 +136,7 @@ Definition syscall_sig_u (o : syscall_t) : syscall_sig_t :=
   end.
 
 (* -------------------------------------------------------------------------- *)
-(* After stack alloc ie sprog                                                 *)
+(* Después de stack alloc, es decir sprog                                     *)
 
 Definition syscall_sig_s {pd : PointerData} (o : syscall_t) : syscall_sig_t :=
   match o with

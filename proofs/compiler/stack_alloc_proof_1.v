@@ -14,12 +14,8 @@ Local Open Scope Z_scope.
 
 (* --------------------------------------------------------------------------- *)
 
-Definition csize_of (ty : ctype) :=
-  match ty with
-  | cword sz => wsize_size sz
-  | carr n => n
-  | cbool | cint => 1%Z
-  end.
+(* Size of a value. *)
+Notation size_val v := (csize_of (type_of_val v)).
 
 Lemma csize_of_eval_atype ty :
   csize_of (eval_atype ty) = size_of ty.
@@ -32,9 +28,6 @@ Proof.
   move=> /= /wsize_size_le.
   by apply Z.divide_pos_le.
 Qed.
-
-(* Size of a value. *)
-Notation size_val v := (csize_of (type_of_val v)).
 
 (* Slots with non-positive sizes can be ignored.
    We require disjointness only if both slots are of positive sizes. *)
@@ -354,16 +347,6 @@ Definition wf_status vme status :=
 
 Definition wfr_STATUS rv vme :=
   forall r x, wf_status vme (get_var_status rv r x).
-
-(* This allows to read uniformly in words and arrays. *)
-Definition get_val_byte v off :=
-  match v with
-  | Vword ws w =>
-    if ((0 <=? off) && (off <? wsize_size ws)) then ok (LE.wread8 w off)
-    else Error ErrOob
-  | Varr _ a => read a Aligned off U8
-  |_ => type_error
-  end.
 
 Definition sub_region_addr vme sr :=
   Let cs := sem_zone vme sr.(sr_zone) in
@@ -1083,16 +1066,6 @@ Lemma get_val_byte_word ws (w : word ws) off :
   0 <= off < wsize_size ws ->
   get_val_byte (Vword w) off = ok (LE.wread8 w off).
 Proof. by rewrite /= -!zify => ->. Qed.
-
-Lemma get_val_byte_bound v off w :
-  get_val_byte v off = ok w -> 0 <= off /\ off < size_val v.
-Proof.
-  case: v => //.
-  + move=> len a /=.
-    by rewrite -get_read8 => /WArray.get_valid8 /WArray.in_boundP.
-  move=> ws w' /=.
-  by case: ifP => //; rewrite !zify.
-Qed.
 
 (* -------------------------------------------------------------------------- *)
 
@@ -5110,10 +5083,6 @@ Definition wf_arg m1 m2 (wptrs:seq (option bool)) aligns vargs vargs' i :=
 
 Definition wf_args m1 m2 (wptrs:seq (option bool)) aligns vargs vargs' :=
   forall i, wf_arg m1 m2 wptrs aligns vargs vargs' i.
-
-Definition value_in_mem m v v' :=
-  exists p, v' = Vword p /\
-    forall off w, get_val_byte v off = ok w -> read m Aligned (p + wrepr _ off)%R U8 = ok w.
 
 Definition value_eq_or_in_mem {A} m (o:option A) v v' :=
   match o with
