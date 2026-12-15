@@ -7053,7 +7053,7 @@ Proof.
   - move=> i rmap rmap2_out srs_out es. case: es => [|e es] //=.
     by move=> [<- <-]; split; [|constructor].
   - move=> i rmap rmap2_out srs_out es. case: es => [|e es] //=.
-    case harg: (alloc_extern_arg_info pmap rmap (extern_is_output rets i) ty e)
+    case harg: (alloc_extern_arg pmap rmap (extern_is_output rets i) ty e)
       => [[rmap0 r]|err] /=.
     + case hargs: (alloc_extern_args pmap rmap0 rets (S i) tys es)
         => [[rmap1 srs]|err] /=.
@@ -7081,7 +7081,7 @@ Proof.
     move=> h; inversion h; subst.
     by move=> hvarsz hvarss.
   - move=> i rmap rmap2_out srs_out es. case: es => [|e es] //=.
-    case harg: (alloc_extern_arg_info pmap rmap (extern_is_output rets i) ty e)
+    case harg: (alloc_extern_arg pmap rmap (extern_is_output rets i) ty e)
       => [[rmap0 r]|err] /=.
     + case hargs: (alloc_extern_args pmap rmap0 rets (S i) tys es)
         => [[rmap1 srs]|err] /=.
@@ -7233,13 +7233,14 @@ Lemma wfr_VARS_ZONE_alloc_syscall ii rmap rs o es rmap2 c vars :
 Proof.
   rewrite /alloc_syscall => /add_iinfoP.
   case: o => [ws len | name args rets].
-  + t_xrbindP=> _ _.
+  + rewrite /alloc_getrandom; t_xrbindP=> _ _.
     case: rs => // -[] // x [] //.
     case: es => // -[] // g [] //.
     t_xrbindP=> _ _ _ _ srg /get_sub_regionP hsrg _ /set_clearP [_ ->] <- _.
     move=> hvarsz1.
     apply wfr_VARS_ZONE_set_move => //.
     by apply (hvarsz1 _ _ hsrg).
+  rewrite /alloc_externfun.
   case: (assert (extern_supported_all args rets)
           (E.stk_ierror_no_var "extern: unsupported signature")) => [u|err] /=.
   - case: (assert (extern_outputs_compat args rets)
@@ -7270,7 +7271,7 @@ Lemma wfr_VARS_STATUS_alloc_syscall ii rmap rs o es rmap2 c vars :
 Proof.
   rewrite /alloc_syscall => /add_iinfoP.
   case: o => [ws len | name args rets].
-  + t_xrbindP=> _ _.
+  + rewrite /alloc_getrandom; t_xrbindP=> _ _.
     case: rs => // -[] // x [] //.
     case: es => // -[] // g [] //.
     t_xrbindP=> _ _ _ _ srg /get_sub_regionP hsrg _ /set_clearP [_ ->] <- _.
@@ -7278,6 +7279,7 @@ Proof.
     apply wfr_VARS_STATUS_set_move_status => //.
     apply wfr_VARS_STATUS_set_clear_status => //.
     by apply (hvarsz1 _ _ hsrg).
+  rewrite /alloc_externfun.
   case: (assert (extern_supported_all args rets)
           (E.stk_ierror_no_var "extern: unsupported signature")) => [u|err] /=.
   - case: (assert (extern_outputs_compat args rets)

@@ -1639,84 +1639,82 @@ Definition alloc_call (sao_caller:stk_alloc_oracle_t) rmap rs fn es :=
   let es  := map snd es in
   ok (rs.1, Ccall rs.2 fn es).
 
-(* Before stack_alloc :
-     Csyscall [::x] (getrandom len) [::t]
-     t : arr n & len <= n.
-     return arr len.
-   After:
-     xlen: Uptr
-     xlen := len;
-     Csyscall [::xp] (getrandom len) [::p, xlen]
-*)
+(* -------------------------------------------------------------------------- *)
+(* Syscalls                                                                   *)
 
-(* Parametros de una externa: los arreglos viajan como reg ptr; los escalares
-   quedan como variables de registro. *)
-Definition extern_param_of_ty (ty : atype) : option param_info :=
-  match ty with
-  | aarr _ _ =>
-      Some {| pp_ptr := pmap.(vrsp); pp_writable := false; pp_align := U8 |}
-  | _ => None
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+(* RandomBytes                                                                *)
+
+(* Antes de stack_alloc:
+     Csyscall [::x] (getrandom len) [::t]
+     t : arr n & len <= n, devuelve arr len.
+   Después:
+     xlen : Uptr
+     xlen := len;
+     Csyscall [::xp] (getrandom len) [::p, xlen] *)
+Definition alloc_getrandom ii rmap rs ws n es :=
+  let len := arr_size ws n in
+  (* por la semántica, [len <= wbase Uptr], pero necesitamos [<] *)
+  Let _ := assert (0 <=? len)%Z
+                  (stk_error_no_var "randombytes: the requested size is negative")
+  in
+  Let _ := assert (len <? wbase Uptr)%Z
+                  (stk_error_no_var "randombytes: the requested size is too large")
+  in
+  match rs, es with
+  | [::Lvar x], [::Pvar xe] =>
+    let xe := xe.(gv) in
+    let xlen := with_var xe (vxlen pmap) in
+    Let p  := get_regptr xe in
+    Let xp := get_regptr x in
+    Let sr := get_sub_region rmap xe in
+    Let rmap := set_clear rmap xe sr in
+    let rmap := set_move rmap x sr Valid in
+    ok (rmap,
+        [:: MkI ii (sap_immediate saparams xlen len);
+            MkI ii (Csyscall [::Lvar xp] (RandomBytes ws n) [:: Plvar p; Plvar xlen])])
+  | _, _ =>
+    Error (stk_ierror_no_var "randombytes: invalid args or result")
   end.
 
-Definition extern_param_of_ty_w (writable : bool) (ty : atype) : option param_info :=
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+(* Funciones externas: parámetros y argumentos                                *)
+
+(* Los arreglos viajan como reg ptr y los escalares quedan en registros.
+   Convención posicional (ver [syscall]): los primeros [extern_num_outs rets]
+   argumentos son las salidas (escribibles), y el k-ésimo resultado arreglo se
+   escribe a través del argumento k. *)
+
+(* Parámetro de un argumento de tipo [ty]; [writable] indica que es una salida. *)
+Definition extern_param_of_ty (writable : bool) (ty : atype) : option param_info :=
   match ty with
   | aarr _ _ =>
       Some {| pp_ptr := pmap.(vrsp); pp_writable := writable; pp_align := U8 |}
   | _ => None
   end.
 
-(* Old allocation, kept for the existing proofs (read-only arrays). *)
-Definition alloc_extern_arg rmap (ty : atype) (e : pexpr) : cexec pexpr :=
-  Let r := alloc_call_arg_aux rmap rmap (extern_param_of_ty ty) e in
-  ok r.2.2.
-
-(* Allocation keeping the subregion, needed to link results to outputs. *)
-Definition alloc_extern_arg_info rmap (writable : bool) (ty : atype) (e : pexpr)
+(* Aloca el argumento [e] conservando su subregión, que se necesita para
+   relacionar los resultados con las salidas. *)
+Definition alloc_extern_arg rmap (writable : bool) (ty : atype) (e : pexpr)
   : cexec (region_map * (option (bool * sub_region) * pexpr)) :=
-  alloc_call_arg_aux rmap rmap (extern_param_of_ty_w writable ty) e.
+  alloc_call_arg_aux rmap rmap (extern_param_of_ty writable ty) e.
 
-(* The bound required by the array writeback: the byte size of an array type
-   must be positive and fit in the address space. *)
-Definition extern_output_bound (ty : atype) : bool :=
-  match ty with
-  | aarr ws len => ((0 <? arr_size ws len) && (arr_size ws len <? wbase Uptr))%Z
-  | _ => true
-  end.
-
-(* The output arguments are written back by the extern call.  For the writeback
-   to be memory-safe, the actual array type of the variable must coincide with
-   the declared argument type (and hence, by [extern_outputs_compat], with the
-   corresponding result type).  We check this explicitly instead of relying on
-   the source type-checker. *)
-Fixpoint check_extern_outputs (args : seq atype) (es : pexprs) (n : nat) : bool :=
-  match n, args, es with
-  | O, _, _ => true
-  | S n', ty :: args', e :: es' =>
-      match e with
-      | Pvar x => (eval_atype (vtype x.(gv)) == eval_atype ty) &&
-                  extern_output_bound ty &&
-                  check_extern_outputs args' es' n'
-      | _ => false
-      end
-  | _, _, _ => false
-  end.
-
-(* Positional convention: the first [extern_num_outs rets] arguments are the
-   outputs, hence writable. *)
 Fixpoint alloc_extern_args rmap rets (i : nat) (args : seq atype) (es : pexprs)
   : cexec (region_map * seq (option (bool * sub_region) * pexpr)) :=
   match args, es with
   | [::], [::] => ok (rmap, [::])
   | ty :: tys, e :: es' =>
-      Let: (rmap, r) :=
-        alloc_extern_arg_info rmap (extern_is_output rets i) ty e in
+      Let: (rmap, r) := alloc_extern_arg rmap (extern_is_output rets i) ty e in
       Let: (rmap, rs) := alloc_extern_args rmap rets (S i) tys es' in
       ok (rmap, r :: rs)
   | _, _ => Error (stk_ierror_no_var "extern: invalid number of arguments")
   end.
 
-(* The k-th array result is linked to argument k (same order); scalars are
-   restricted to register destinations, as in ordinary calls. *)
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+(* Funciones externas: resultados                                             *)
+
+(* El k-ésimo resultado arreglo se enlaza con el argumento k; los escalares solo
+   pueden ir a registros, como en una llamada común. *)
 Fixpoint alloc_extern_res srs rmap (rets : seq atype) (k : nat) (rs : lvals)
   : cexec (region_map * lvals) :=
   match rets, rs with
@@ -1733,10 +1731,11 @@ Fixpoint alloc_extern_res srs rmap (rets : seq atype) (k : nat) (rs : lvals)
   | _, _ => Error bad_lval_number
   end.
 
-(* The first [extern_num_outs rets] arguments are the output destinations:
-   the k-th array result is written through the k-th argument.  Each such
-   argument must therefore be an array with the same concrete type as the
-   result it receives. *)
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+(* Funciones externas: chequeos de las salidas                                *)
+
+(* Cada argumento de salida debe ser un arreglo con el mismo tipo concreto que
+   el resultado que recibe. *)
 Fixpoint extern_outputs_compat (args rets : seq atype) : bool :=
   match rets with
   | [::] => true
@@ -1750,48 +1749,58 @@ Fixpoint extern_outputs_compat (args rets : seq atype) : bool :=
       else extern_outputs_compat args ts
   end.
 
-(* TODO: Seguro es mas facil con zip y un all *)
+(* El writeback exige que el tamaño en bytes de un arreglo sea positivo y
+   entre en el espacio de direcciones. *)
+Definition extern_output_bound (ty : atype) : bool :=
+  match ty with
+  | aarr ws len => ((0 <? arr_size ws len) && (arr_size ws len <? wbase Uptr))%Z
+  | _ => true
+  end.
+
+(* Para que el writeback sea seguro, los [n] primeros argumentos deben ser
+   variables cuyo tipo coincida con el declarado (y por [extern_outputs_compat],
+   con el del resultado).  Se verifica explícitamente en lugar de confiar en el
+   chequeo de tipos de la fuente. *)
+Fixpoint check_extern_outputs (args : seq atype) (es : pexprs) (n : nat) : bool :=
+  match n, args, es with
+  | O, _, _ => true
+  | S n', ty :: args', e :: es' =>
+      match e with
+      | Pvar x => (eval_atype (vtype x.(gv)) == eval_atype ty) &&
+                  extern_output_bound ty &&
+                  check_extern_outputs args' es' n'
+      | _ => false
+      end
+  | _, _, _ => false
+  end.
+
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+(* Funciones externas                                                         *)
+
+Definition alloc_externfun ii rmap rs name args rets es :=
+  Let _ := assert (extern_supported_all args rets)
+                  (stk_ierror_no_var "extern: unsupported signature") in
+  Let _ := assert (extern_outputs_compat args rets)
+                  (stk_ierror_no_var "extern: output argument type mismatch") in
+  Let _ := assert (check_extern_outputs args es (seq.size args))
+                  (stk_ierror_no_var "extern: invalid output argument (different type or array size out of range)") in
+  Let: (rmap, srs) := alloc_extern_args rmap rets 0 args es in
+  Let _ := assert (check_all_disj [::] [::] srs)
+                  (stk_ierror_no_var "extern: some writable reg ptr are not disjoint") in
+  Let: (rmap, rs) := alloc_extern_res srs rmap rets 0 rs in
+  ok (rmap, [:: MkI ii (Csyscall rs (ExternFun name args rets) (map snd srs))]).
+
+(* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
+(* Todas las syscalls                                                         *)
 
 Definition alloc_syscall ii rmap rs o es :=
   add_iinfo ii
   match o with
-  | RandomBytes ws n =>
-    let len := arr_size ws n in
-    (* per the semantics, we have [len <= wbase Uptr], but we need [<] *)
-    Let _ := assert (0 <=? len)%Z
-                    (stk_error_no_var "randombytes: the requested size is negative")
-    in
-    Let _ := assert (len <? wbase Uptr)%Z
-                    (stk_error_no_var "randombytes: the requested size is too large")
-    in
-    match rs, es with
-    | [::Lvar x], [::Pvar xe] =>
-      let xe := xe.(gv) in
-      let xlen := with_var xe (vxlen pmap) in
-      Let p  := get_regptr xe in
-      Let xp := get_regptr x in
-      Let sr := get_sub_region rmap xe in
-      Let rmap := set_clear rmap xe sr in
-      let rmap := set_move rmap x sr Valid in
-      ok (rmap,
-          [:: MkI ii (sap_immediate saparams xlen len);
-              MkI ii (Csyscall [::Lvar xp] o [:: Plvar p; Plvar xlen])])
-    | _, _ =>
-      Error (stk_ierror_no_var "randombytes: invalid args or result")
-    end
-  | ExternFun _ args rets =>
-        Let _ := assert (extern_supported_all args rets)
-                        (stk_ierror_no_var "extern: unsupported signature") in
-        Let _ := assert (extern_outputs_compat args rets)
-                        (stk_ierror_no_var "extern: output argument type mismatch") in
-        Let _ := assert (check_extern_outputs args es (seq.size args))
-                        (stk_ierror_no_var "extern: invalid output argument (different type or array size out of range)") in
-        Let: (rmap, srs) := alloc_extern_args rmap rets 0 args es in
-        Let _ := assert (check_all_disj [::] [::] srs)
-                        (stk_ierror_no_var "extern: some writable reg ptr are not disjoint") in
-        Let: (rmap, rs) := alloc_extern_res srs rmap rets 0 rs in
-        ok (rmap, [:: MkI ii (Csyscall rs o (map snd srs))])
+  | RandomBytes ws n => alloc_getrandom ii rmap rs ws n es
+  | ExternFun name args rets => alloc_externfun ii rmap rs name args rets es
   end.
+
+(* -------------------------------------------------------------------------- *)
 
 Definition is_swap_array o :=
   match o with
