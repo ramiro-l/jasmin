@@ -1,5 +1,6 @@
 /* extern_call_array_output.jazz: an external function returning an array writes
- * into its first argument (positional output convention). */
+ * into its first argument (positional output convention).  Every array argument
+ * is also sent to the oracle, so it must be initialized before the call. */
 
 param int N = 4;
 
@@ -8,7 +9,12 @@ extern fn make(u32[N] dst, u32 seed) -> u32[N];
 export fn main(reg u32 seed) -> reg u32 {
   stack u32[N] a;
   reg u32 r v;
+  reg u32 z = 0;
   inline int i;
+
+  for i = 0 to N {
+    a[i] = z;
+  }
 
   a = @make(a, seed);
 

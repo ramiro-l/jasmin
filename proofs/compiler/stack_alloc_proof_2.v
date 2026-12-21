@@ -3977,87 +3977,21 @@ Proof.
         by rewrite -henc hbs /= hder.
 Qed.
 
-Lemma all_drop T (p : T -> bool) n (s : seq T) :
-  all p s -> all p (drop n s).
-Proof.
-  elim: n s => [|n ih] [|x s] //=.
-  by move=> /andP [hx hs]; apply: ih.
-Qed.
-
-Lemma Forall3_drop A B C (R : A -> B -> C -> Prop) n la lb lc :
-  Forall3 R la lb lc -> Forall3 R (drop n la) (drop n lb) (drop n lc).
-Proof.
-  elim: n la lb lc => [|n ih] la lb lc.
-  - by rewrite !drop0.
-  - case: la => [|a la']; case: lb => [|b lb']; case: lc => [|c lc'].
-    + by move=> _; rewrite !drop_oversize //; constructor.
-    + by move=> H; inversion H.
-    + by move=> H; inversion H.
-    + by move=> H; inversion H.
-    + by move=> H; inversion H.
-    + by move=> H; inversion H.
-    + by move=> H; inversion H.
-    move=> /List_Forall3_inv [_ htail].
-    by rewrite !drop_cons /=; exact: ih htail.
-Qed.
-Arguments Forall3_drop {A B C R} n {la lb lc} _.
-
-Lemma mapM2_drop {eT aT bT cT} e (f : aT -> bT -> result eT cT)
-    n (la : seq aT) (lb : seq bT) (lc : seq cT) :
-  mapM2 e f la lb = ok lc ->
-  mapM2 e f (drop n la) (drop n lb) = ok (drop n lc).
-Proof.
-  move=> /mapM2_Forall3 h.
-  apply/mapM2_Forall3.
-  exact: (Forall3_drop n h).
-Qed.
-
-Lemma truncate_vals_drop tys vs vs' n :
-  truncate_vals tys vs = ok vs' ->
-  truncate_vals (drop n tys) (drop n vs) = ok (drop n vs').
-Proof.
-  rewrite /truncate_vals. exact: mapM2_drop.
-Qed.
-
-(* LEMA: Puente fuente/stack de las entradas con la convención posicional: el
-         oráculo solo ve los argumentos posteriores a las salidas (un [drop]),
-         y los valores stack [vs''] son la truncación de los argumentos
-         alocados. *)
-Lemma extern_args_match_truncate m rets args vs vs' vs'' bss :
+(* LEMA: Puente fuente/stack de las entradas: el oráculo ve todos los
+         argumentos, y los valores stack [vs''] son la truncación de los
+         argumentos alocados. *)
+Lemma extern_args_match_truncate m args vs vs' vs'' bss :
   all extern_type args ->
-  encode_vals (map eval_atype (extern_inputs rets args))
-              (extern_input_values rets vs) = ok bss ->
+  encode_vals (map eval_atype args) vs = ok bss ->
   Forall3 (value_eq_or_in_mem m) (map (extern_param_of_ty pmap false) args) vs vs' ->
   truncate_vals (map eval_atype (map atype_to_reg args)) vs' = ok vs'' ->
-  deref_vals m (extern_inputs rets args)
-              (extern_input_values rets vs'') = ok bss.
+  deref_vals m args vs'' = ok bss.
 Proof.
   move=> hty henc hrel htr.
-  have hty' : all extern_type (drop (extern_num_outs rets) args).
-    exact: all_drop hty.
-  rewrite /extern_inputs /extern_input_values in henc.
-  have hrel' : Forall3 (value_eq_or_in_mem m)
-      (map (extern_param_of_ty pmap false) (drop (extern_num_outs rets) args))
-      (drop (extern_num_outs rets) vs) (drop (extern_num_outs rets) vs').
-    have := Forall3_drop (R := value_eq_or_in_mem m)
-      (extern_num_outs rets) hrel.
-    by rewrite !map_drop; apply.
-  have htrs : truncate_vals
-      (map eval_atype (map atype_to_reg (drop (extern_num_outs rets) args)))
-      (drop (extern_num_outs rets) vs') =
-      ok (drop (extern_num_outs rets) vs'').
-    have := @truncate_vals_drop
-      (map eval_atype (map atype_to_reg args)) vs' vs''
-      (extern_num_outs rets) htr.
-    by rewrite -!map_drop.
   have [vs2' [htr2 hder2]] :=
-    @deref_vals_encode_args m (drop (extern_num_outs rets) args)
-      (drop (extern_num_outs rets) vs) (drop (extern_num_outs rets) vs')
-      bss hty' henc hrel'.
-  have hvs2' : vs2' = drop (extern_num_outs rets) vs''.
-    by move: htrs; rewrite htr2 => /ok_inj.
-  rewrite hvs2' in hder2.
-  by rewrite /extern_inputs /extern_input_values.
+    @deref_vals_encode_args m args vs vs' bss hty henc hrel.
+  have hvs2' : vs2' = vs'' by move: htr; rewrite htr2 => /ok_inj.
+  by rewrite hvs2' in hder2.
 Qed.
 
 (* LEMA: Si el i-ésimo tipo es un puntero, el i-ésimo valor truncado es una
@@ -4163,50 +4097,17 @@ Proof.
     by rewrite hv2 /= hvs'' /=.
 Qed.
 
-(* LEMA: Ídem con la convención posicional: solo se codifican los argumentos
-         posteriores a las salidas. *)
+(* LEMA: Ídem para las externas.  Como se codifican todos los argumentos, no
+         hay nada que pelar: es [truncate_inputs_ok] sobre la lista entera. *)
 Lemma truncate_vals_extern_args_ok m rets args vs vs' bss :
   all extern_type args ->
   extern_outputs_compat args rets ->
-  encode_vals [seq eval_atype t | t <- extern_inputs rets args]
-              (extern_input_values rets vs) = ok bss ->
+  encode_vals [seq eval_atype t | t <- args] vs = ok bss ->
   Forall3 (value_eq_or_in_mem m) [seq extern_param_of_ty pmap false t | t <- args] vs vs' ->
   exists vs'', truncate_vals [seq eval_atype (atype_to_reg t) | t <- args] vs' = ok vs''.
 Proof.
-  move=> hall. move: rets args vs vs' bss hall.
-  elim=> [|t ts ih] args vs vs' bss hall /=.
-  - move=> _ henc hf.
-    rewrite /extern_inputs /extern_input_values /extern_num_outs /= !drop0 in henc.
-    exact: (truncate_inputs_ok (args:=args) hall henc hf).
-  - case ht: (is_aarr t).
-    + move=> hc.
-      case: args hall hc => [|a args] hall /= hc; first by [].
-      move: hc => /andP [/eqP heval hc].
-      move=> henc hf.
-      move: hall => /= /andP [hty htys].
-      have ha : is_aarr a.
-      { clear -ht heval hty; move: ht heval hty; case: t => [| |w l|w] //.
-        by case: a => [| |w' l'|w'] //= _ h; discriminate h. }
-      rewrite /extern_inputs /extern_input_values /extern_num_outs /= ht /= in henc.
-      case: vs hf henc => [|v vs] hf henc.
-      * have [e1 _] := Forall3_inv2 hf.
-        by discriminate e1.
-      * have [a0 [ma' [c [mc' [e1 e2 hR hf']]]]] := Forall3_inv2 hf.
-        case: e1 => ea ema.
-        subst vs'.
-        have [w [l ha']] : exists w l, a = aarr w l.
-        { clear -ha; by move: ha; case: a => [| |w l|w] //=; eauto. }
-        subst a.
-        rewrite /= in ea. subst a0.
-        have [p [hc0 _]] := hR.
-        subst c.
-        have [vs'' hvs''] := ih args vs mc' bss htys hc henc ltac:(rewrite ema; exact hf').
-        exists (Vword p :: vs'').
-        rewrite /truncate_vals /= in hvs'' *.
-        by rewrite /truncate_val /of_val /= truncate_word_u /= hvs'' /=.
-    + move=> hc henc hf.
-      rewrite /extern_inputs /extern_input_values /extern_num_outs /= ht /= in henc.
-      by apply: (ih args vs vs' bss hall hc henc hf).
+  move=> hall _ henc hf.
+  exact: (truncate_inputs_ok (args:=args) hall henc hf).
 Qed.
 
 (* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  *)
@@ -4780,8 +4681,8 @@ Proof using Addr Align E E0 P P' P'_globs Slots Writable asm_op dc eE ep glob_si
     alloc_extern_argsP_out hvs hargs hsem1.
   rewrite P'_globs hsem2 /= !bind_ret_l.
   have htyargs : all extern_type args by move: hsup; rewrite /extern_supported_all => /andP [].
-  case henc: (encode_vals [seq eval_atype t | t <- extern_inputs rets args]
-                          (extern_input_values rets vs1)) => [args_bss0|err]; last first.
+  case henc: (encode_vals [seq eval_atype t | t <- args] vs1)
+    => [args_bss0|err]; last first.
   { rewrite /fexec_syscall /mk_fstate /= !bind_bind.
     apply: (xrutt_bind (RR := fun (_ _ : mem * values) => False)); last by move=> ? ? [].
     rewrite /exec_syscall.
@@ -4806,8 +4707,7 @@ Proof using Addr Align E E0 P P' P'_globs Slots Writable asm_op dc eE ep glob_si
   rewrite /fexec_syscall /mk_fstate /= !bind_bind.
   set RR := (fun (r1 r2 : mem * values) =>
     exists args_bss rets_bss vs_src m2' vs_stack,
-      encode_vals (map eval_atype (extern_inputs rets args))
-                  (extern_input_values rets vs1) = ok args_bss /\
+      encode_vals (map eval_atype args) vs1 = ok args_bss /\
       vals_of_wseqs [seq eval_atype t | t <- rets] rets_bss = ok vs_src /\
       store_extern_rets rets 0 (list_ltuple a) rets_bss (emem s2) = ok (m2', vs_stack) /\
       r1 = (emem s1, vs_src) /\
@@ -4996,7 +4896,7 @@ Proof using Addr Align E E0 P P' P'_globs Slots Writable asm_op dc eE ep glob_si
   - move=> bss henc1.
     have htr'' : truncate_vals (map eval_atype (map atype_to_reg args)) vs2 = ok vs2'.
       by rewrite -map_comp; exact htr.
-    have hder := extern_args_match_truncate (rets:=rets) (args:=args) htyargs henc1 heqinmem htr''.
+    have hder := extern_args_match_truncate (args:=args) htyargs henc1 heqinmem htr''.
     by rewrite -hltup in hder.
   - move=> bss vs_src hsrc.
     apply: store_extern_rets_total.

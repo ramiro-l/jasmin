@@ -101,9 +101,7 @@ Definition exec_getrandom_u len vs : itree E values :=
 (* Nota:      Los arreglos no inicializados fallan en [encode_vals].          *)
 Definition exec_externfun_u name args rets vs : itree E values :=
   iassert (extern_supported_all args rets) ErrType;;
-  args_bss <- iresult
-    (encode_vals [seq eval_atype t | t <- extern_inputs rets args]
-                 (extern_input_values rets vs));;
+  args_bss <- iresult (encode_vals [seq eval_atype t | t <- args] vs);;
   rets_bss <- trigger (Ext name args_bss);;
   iresult (vals_of_wseqs [seq eval_atype t | t <- rets] rets_bss).
 
@@ -175,15 +173,10 @@ rewrite /exec_syscall_u /exec_externfun_u /=.
 case he: (extern_supported_all args rets) => /=; last first.
 + by apply: eutt_lxeutt; rewrite !bind_throw; apply: eqit_throw.
 rewrite !bind_ret_l /=.
-have hu' : values_uincl (extern_input_values rets vargs)
-                        (extern_input_values rets vargs')
-  by apply: Forall2_drop.
-case h1: (encode_vals [seq eval_atype t | t <- extern_inputs rets args]
-                     (extern_input_values rets vargs)) => [bss|e] /=.
+case h1: (encode_vals [seq eval_atype t | t <- args] vargs) => [bss|e] /=.
 + have h2 :
-    encode_vals [seq eval_atype t | t <- extern_inputs rets args]
-                (extern_input_values rets vargs') = ok bss
-    by apply: encode_vals_uincl hu' h1.
+    encode_vals [seq eval_atype t | t <- args] vargs' = ok bss
+    by apply: encode_vals_uincl hu h1.
   rewrite h2 /= !bind_ret_l /= !bind_bind.
   apply: (xrutt_bind (RR := eq)).
   * apply: xrutt_trigger; first exact: RPre_eq_refl.
@@ -385,12 +378,11 @@ Definition sem_syscall_cast o : values -> exec (sem_tuple (sc_in_s o)) :=
 Definition exec_getrandom_s_deref m (_ : pointer * pointer) : exec (seq wseq) :=
   ok [::].
 
-(* FUN: Entrada de las funciones externas: serializa los argumentos que no son
-        salidas; los arreglos se leen de memoria. *)
+(* FUN: Entrada de las funciones externas: serializa todos los argumentos,
+        salidas incluidas; los arreglos se leen de memoria. *)
 Definition exec_externfun_s_deref m name args rets
   (a : sem_tuple (sc_in_s (ExternFun name args rets))) : exec (seq wseq) :=
-  deref_vals m (extern_inputs rets args)
-    (extern_input_values rets (list_ltuple a)).
+  deref_vals m args (list_ltuple a).
 
 (* FUN: Desreferencia los argumentos de una syscall para el oráculo.  Es el
         único paso previo al evento que necesita la memoria: en stack los
@@ -1172,10 +1164,8 @@ Lemma exec_externfun_u_s m1 m2 name args rets vs1 vs2
 extern_supported_all args rets ->
 sem_syscall_cast (ExternFun name args rets) vs2 = ok a ->
 (forall bss,
-   encode_vals (seq.map eval_atype (extern_inputs rets args))
-               (extern_input_values rets vs1) = ok bss ->
-   deref_vals m2 (extern_inputs rets args)
-               (extern_input_values rets (list_ltuple a)) = ok bss) ->
+   encode_vals (seq.map eval_atype args) vs1 = ok bss ->
+   deref_vals m2 args (list_ltuple a) = ok bss) ->
 (forall bss vs_src,
    vals_of_wseqs [seq eval_atype t | t <- rets] bss = ok vs_src ->
    exists m2' vs_stack,
@@ -1192,8 +1182,7 @@ sem_syscall_cast (ExternFun name args rets) vs2 = ok a ->
 lxeutt
   (fun (r1 r2 : mem * values) =>
      exists args_bss rets_bss vs_src m2' vs_stack,
-       encode_vals (seq.map eval_atype (extern_inputs rets args))
-                   (extern_input_values rets vs1) = ok args_bss /\
+       encode_vals (seq.map eval_atype args) vs1 = ok args_bss /\
        vals_of_wseqs [seq eval_atype t | t <- rets] rets_bss = ok vs_src /\
        store_extern_rets rets 0 (list_ltuple a) rets_bss m2 = ok (m2', vs_stack) /\
        r1 = (m1, vs_src) /\
@@ -1205,8 +1194,7 @@ Proof.
 move=> hsup hcast hderef hstore_ok hbound hdisj.
 rewrite /exec_syscall_u /exec_externfun_u /exec_syscall_s /=.
 rewrite /iassert hsup /= !bind_ret_l /=.
-case henc: (encode_vals (seq.map eval_atype (extern_inputs rets args))
-                        (extern_input_values rets vs1)) => [bss|e] /=.
+case henc: (encode_vals (seq.map eval_atype args) vs1) => [bss|e] /=.
 { case hcast0: (sem_syscall_cast (ExternFun name args rets) vs2) => [a0|e0] /=.
   { have hcast2 : a = a0 by congruence.
     subst a0. rewrite /= !bind_ret_l /=.

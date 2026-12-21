@@ -93,10 +93,15 @@ Definition extern_supported_all (args rets : seq atype) : bool :=
    - [extern_num_outs rets] = 2: los argumentos 0 y 1 son salidas;
    - el resultado 0 va al argumento 0 y el resultado 2 al argumento 1
      ([extern_rets_cc 0 rets] = [:: Some 0; None; Some 1]);
-   - al oráculo solo se le envía el argumento 2: las salidas se excluyen
-     porque su contenido inicial puede no estar inicializado. *)
+   - al oráculo se le envían los tres argumentos, salidas incluidas.
 
-(* Salidas *)
+   Esto último es deliberado: una externa recibe un puntero por cada arreglo
+   y nada le impide leerlo, sea o no una salida.  Excluir las salidas sería
+   afirmar que el callee no las lee, una condición que no se puede hacer
+   cumplir; sobre-aproximar lo que lee es sano, sub-aproximarlo desacopla la
+   semántica de lo que ocurre en la ejecución real.  Como contrapartida,
+   pasar un arreglo sin inicializar a una externa es comportamiento
+   indefinido: [encode_vals] falla sobre él. *)
 
 (* Cantidad de salidas: un argumento por cada resultado arreglo. *)
 Definition extern_num_outs (rets : seq atype) : nat :=
@@ -115,12 +120,6 @@ Fixpoint extern_rets_cc (k : nat) (rets : seq atype) : seq (option nat) :=
       if is_aarr t then Some k :: extern_rets_cc (S k) ts
       else None :: extern_rets_cc k ts
   end.
-
-(* Entradas del oráculo: los argumentos (tipos y valores) sin las salidas.
-   Como las salidas son los primeros, alcanza con un [drop]. *)
-Definition extern_inputs rets args := @drop atype (extern_num_outs rets) args.
-
-Definition extern_input_values rets vs := @drop value (extern_num_outs rets) vs.
 
 (* -------------------------------------------------------------------------- *)
 (* Antes de stack alloc, es decir uprog                                       *)

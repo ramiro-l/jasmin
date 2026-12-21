@@ -9,6 +9,15 @@ run_make_array:
 	andq	$-16, %rsp
 	movq	%rax, 64(%rsp)
 	movq	%rdi, %rsi
+	movq	$0, %rax
+	movq	%rax, (%rsp)
+	movq	%rax, 8(%rsp)
+	movq	%rax, 16(%rsp)
+	movq	%rax, 24(%rsp)
+	movq	%rax, 32(%rsp)
+	movq	%rax, 40(%rsp)
+	movq	%rax, 48(%rsp)
+	movq	%rax, 56(%rsp)
 	movq	%rsp, %rdi
 	call	make_array_len_8
 	movq	$0, %rax

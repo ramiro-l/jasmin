@@ -8,6 +8,12 @@ extern fn make2(u32[N] dst, u32 seed) -> u32, u32[N];
 export fn main(reg u32 seed) -> reg u32 {
   stack u32[N] a;
   reg u32 r;
+  reg u32 z = 0;
+  inline int i;
+
+  for i = 0 to N {
+    a[i] = z;
+  }
 
   _, a = @make2(a, seed);
   r = a[0];

@@ -2,8 +2,15 @@ extern fn make_array_len_8(u64[8] dst, u64 seed) -> u64[8];
 
 export fn run_make_array(reg u64 seed) -> reg u64 {
   stack u64[8] a;
-  reg u64 r, v;
+  reg u64 r, v, z;
   inline int k;
+
+  /* Every array argument is sent to the external function, so it has to be
+     initialized before the call. */
+  z = 0;
+  for k = 0 to 8 {
+    a[k] = z;
+  }
 
   a = @make_array_len_8(a, seed);
 

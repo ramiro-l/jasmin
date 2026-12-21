@@ -10,7 +10,12 @@ export fn main(reg u32 seed) -> reg u32 {
   stack u32[N] a;
   stack u32[N] b;
   reg u32 r v;
+  reg u32 z = 0;
   inline int i;
+
+  for i = 0 to N {
+    a[i] = z;
+  }
 
   r, a = @make2(a, seed);
   b[0] = r;
