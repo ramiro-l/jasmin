@@ -43,10 +43,17 @@ check:
 	echo ""
 
 update-expected:
-	@fail=0; \
+	@fail=0; skipped=""; \
 	for d in $(DIRS); do \
-	  $(MAKE) -s -C $$d update-expected || fail=1; \
+	  if $(MAKE) -s -C $$d -n update-expected >/dev/null 2>&1; then \
+	    $(MAKE) -s -C $$d update-expected || fail=1; \
+	  else \
+	    skipped="$$skipped $$d"; \
+	  fi; \
 	done; \
+	if [ -n "$$skipped" ]; then \
+	  printf '  >  no expected output, compiled only:%s\n' "$$skipped"; \
+	fi; \
 	exit $$fail
 
 clean:
