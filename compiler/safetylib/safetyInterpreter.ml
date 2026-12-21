@@ -378,6 +378,22 @@ let safe_e = safe_e_rec []
 
 let safe_es = List.fold_left safe_e_rec []
 
+(* Every argument of an external call is serialized and handed to the oracle,
+   so array arguments must be fully initialized at the call site.  This does
+   not hold for ordinary calls, where arrays are passed by reference and the
+   callee is responsible for whatever it reads, which is why [safe_e_rec]
+   deliberately skips the check for [Pvar] and [Psub]. *)
+let safe_extern_arg safe = function
+  | Pvar x ->
+    begin match (L.unloc x.gv).v_ty with
+      | Arr (ws, n) -> init_get x Warray_.AAscale ws (Pconst Z.zero) n @ safe
+      | _ -> safe
+    end
+  | Psub (access, ws, len, x, e) -> init_get x access ws e len @ safe
+  | _ -> safe
+
+let safe_extern_args = List.fold_left safe_extern_arg []
+
 let safe_lval = function
   | Lnone _ | Lvar _ -> []
 
@@ -478,6 +494,8 @@ let safe_instr pd asmOp ginstr = match ginstr.i_desc with
   | Cassert (_, e) -> safe_eassert [] e
   | Cif(e, _, _) -> safe_e e
   | Cwhile(_, _, _, _, _) -> []       (* We check the while condition later. *)
+  | Csyscall(lvs, Syscall_t.ExternFun _, es) ->
+    safe_lvals lvs @ safe_es es @ safe_extern_args es
   | Ccall(lvs, _, es) | Csyscall(lvs, _, es) -> safe_lvals lvs @ safe_es es
   | Cfor (_, (_, e1, e2), _) -> safe_es [e1;e2]
 
