@@ -4,14 +4,6 @@
    [sprog] se define como [Copn] o [Ccall]: cast de los argumentos, cómputo
    puro y writeback.
 
-   Las funciones externas ([ExternFun]) se modelan con el evento [Ext]: se
-   serializan los argumentos, se dispara el evento y se decodifica la
-   respuesta del oráculo a la firma de salida.  Solo se soportan palabras y
-   arreglos ([extern_supported_all]).  En stack los arreglos viajan como
-   punteros y los resultados arreglo se escriben posicionalmente: el
-   resultado k se vuelca en la memoria apuntada por el argumento k (ver
-   [store_extern_rets]).
-
    Estructura del archivo:
      1. semántica fuente ([uprog]);
      2. semántica stack ([sprog]): firma y cast, desreferencia, núcleo,
@@ -105,8 +97,7 @@ Definition exec_externfun_u name args rets vs : itree E values :=
   rets_bss <- trigger (Ext name args_bss);;
   iresult (vals_of_wseqs [seq eval_atype t | t <- rets] rets_bss).
 
-(* SEMANTICA: Todas las syscalls.  Devuelve la memoria (sin cambios) y los
-              valores. *)
+(* SEMANTICA: Todas las syscalls.  Devuelve memoria (sin cambios) y valores. *)
 Definition exec_syscall_u
   (m : mem) (o : syscall_t) vs : itree E (mem * values) :=
   match o with
@@ -215,14 +206,6 @@ Lemma mem_equiv_refl m : mem_equiv m m.
 Proof.
 split; first by constructor; reflexivity.
 by move=> al p ws.
-Qed.
-
-Lemma mem_equiv_trans m1 m2 m3 :
-  mem_equiv m1 m2 -> mem_equiv m2 m3 -> mem_equiv m1 m3.
-Proof.
-move=> [h1 h2] [h3 h4]; split.
-- exact: stack_stable_trans h1 h3.
-- move=> al p ws. by rewrite h2 h4.
 Qed.
 
 (* LEMA: RandomBytes no modifica la memoria. *)
